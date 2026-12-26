@@ -22,7 +22,11 @@ const done=computed(()=>month.value>=horizon.value)
 type Prompt = {month:number; kind:string; prompt:string; options:{id:string;label:string}[]}
 const prompt=ref<Prompt>()
 const interactive=computed(()=>!month.value || run.value?.version===3)
-const conditions=ref<Conditions>(run.value?.conditions ?? {weeklyHours:4,allowCosts:false,allowContacts:false})
+const profile=props.save.profile
+const conditions=ref<Conditions>(run.value?.conditions ?? {
+  weeklyHours:profile?.hours ?? 4,allowCosts:false,allowContacts:false,
+  background:profile?.background,preference:profile?.preference
+})
 const setup=computed(()=>interactive.value && !run.value?.interactiveFrom)
 const automatic=ref(run.value?.automatic ?? false)
 const speeds=[1,2,5,10]
@@ -167,18 +171,19 @@ onUnmounted(()=>{
     </label>
   </div>
   <fieldset v-if="setup && !done" :disabled="pending || playing">
-    <legend>接下来的生活条件</legend>
+    <legend>推演假设与限制</legend>
     <p>以下是情景假设，开始后固定。本版把每周 4 小时和允许额外开支设为接下大型挑战的条件。</p>
-    <label>每周可投入
+    <p v-if="profile?.hours">你确认的时间 · 每周 {{profile.hours}} 小时，可在「修改补充信息」调整。</p>
+    <label v-else>假设每周可投入
       <select v-model.number="conditions.weeklyHours" aria-label="每周可投入">
-        <option v-for="h in [1,2,4,8,12,20,40]" :key="h" :value="h">{{h}} 小时</option>
+        <option v-for="h in 40" :key="h" :value="h">{{h}} 小时</option>
       </select>
     </label>
     <label><input type="checkbox" v-model="conditions.allowCosts">允许额外开支（模拟预算）</label>
     <label><input type="checkbox" v-model="conditions.allowContacts">允许遇见新的虚构同伴</label>
   </fieldset>
   <p v-else-if="run?.conditions" class="note">
-    推演假设 · 每周 {{run.conditions.weeklyHours}} 小时 · {{run.conditions.allowCosts?'允许额外开支':'不额外花钱'}} ·
+    {{profile?.hours?'你确认的时间':'模拟时间假设'}} · 每周 {{run.conditions.weeklyHours}} 小时 · {{run.conditions.allowCosts?'允许额外开支':'不额外花钱'}} ·
     {{run.conditions.allowContacts?'可能遇见虚构同伴':'不新增同伴'}}
   </p>
   <p v-if="interactive" class="note">以下是虚构的可能经历，不代表你的真实关系或未来结果。</p>

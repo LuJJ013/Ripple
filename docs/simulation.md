@@ -1,5 +1,14 @@
 # 多年推演的运行方式
 
+## 起点与追问
+
+在开始之前，前端向本机 `POST /api/origin/questions` 传入已确认的 origin 和 ai 布尔值。Java 返回 questions、statedHours 和实际是否采用 AI 的标记。模型只改写问题文字，不能增加可写入的字段。默认本机模式。前端将确认的补充条件保存在 profile，首次推进时把它们复制到 journey.conditions 供确定性重放。
+
+- 工作场景的 background 支持 LOOKING、TALKING、OFFER。第 2 个月的 JOB 选择是 PREPARE 或 WAIT，对应投入精力准备或暂缓休息。
+- 技能场景的 background 支持 BEGINNER、PRACTISED、EXPERIENCED。起始熟练度分别为 0、6、18，均为游戏参数。
+- preference 支持 SECURITY、EXPLORE、BALANCE，初始尝试意愿分别为 30、70、45。平衡偏好可能提前休息。
+- 缺少字段时沿用旧逻辑。未确认的周时间不会作为已知事实，按页面显示的可调整假设启动。已开始的旧时间线不会追溯套用新的偏好。
+
 ## 可交互推演
 
 前端在新档中使用 `POST /api/simulation/v3/play`。原 replay 接口用于重放未启用选择的旧进度。示例请求如下。

@@ -1,11 +1,12 @@
+import {backgroundLabels, preferenceLabels, type Profile} from './profile'
 export type Origin = {age:string; present:string; wish:string; question:string}
 export const defaultYears=5
 export const maxYears=10
-export type Conditions = {weeklyHours:number;allowCosts:boolean;allowContacts:boolean}
+export type Conditions = Omit<Profile,'hours'> & {weeklyHours:number;allowCosts:boolean;allowContacts:boolean}
 export type Journey = {version:1|2|3; years?:number; start:string; seed:number; through:number
   conditions?:Conditions; interactiveFrom?:number; answers?:Record<number,string>; awaiting?:boolean; automatic?:boolean
 }
-export type Save = {text:string; origin:Origin; date:string; journey?:Journey}
+export type Save = {text:string; origin:Origin; date:string; profile?:Profile; journey?:Journey}
 const key='whatif:origin:v1'
 
 export const empty=():Origin=>({age:'',present:'',wish:'',question:''})
@@ -29,6 +30,13 @@ export function readSave(): Save | undefined {
   if (!raw) return
   const data=JSON.parse(raw)
   const run=data?.journey
+  const profile=data?.profile
+  if(profile!==undefined && (!profile || typeof profile!=='object' ||
+    (profile.background!==undefined && !Object.hasOwn(backgroundLabels,profile.background)) ||
+    (profile.preference!==undefined && !Object.hasOwn(preferenceLabels,profile.preference)) ||
+    (profile.hours!==undefined && (!Number.isInteger(profile.hours) || profile.hours<1 || profile.hours>40)))) {
+    throw new Error('无法识别补充信息')
+  }
   if (typeof data?.text!=='string' || typeof data.date!=='string' ||
       !Object.keys(empty()).every(k=>typeof data.origin?.[k]==='string') ||
       (run!==undefined && (![1,2,3].includes(run?.version) || !Number.isInteger(run.seed) ||

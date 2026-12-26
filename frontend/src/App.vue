@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { ArrowLeft, ArrowRight, Feather, LockKeyhole, Sparkles } from '@lucide/vue'
 
 import Timeline from './Timeline.vue'
+import Interview from './Interview.vue'
+import {summary,type Profile} from './profile'
 import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
 
 const fields = [
@@ -14,7 +16,7 @@ const fields = [
 const saved=ref<Save>()
 let readError=''
 try{saved.value=readSave()} catch{readError='无法读取档案，原有记录未被覆盖。'}
-const stage=ref<'write'|'edit'|'story'>(saved.value?'story':'write')
+const stage=ref<'write'|'edit'|'interview'|'story'>(saved.value?'story':'write')
 const text=ref(saved.value?.text || '')
 const origin=ref<Origin>({...saved.value?.origin || empty()})
 const error=ref(readError), busy=ref(false), ai=ref(false)
@@ -52,10 +54,19 @@ function save(){
   if(changed && before.journey?.through && !confirm('修改起点会重置这次推演，确定继续吗？')) return
   const day=before?.date ?? today()
   const journey=(!changed && before?.journey) || newJourney(day)
-  const data={text:text.value.trim(),origin:profile,date:day,journey}
+  const data={text:text.value.trim(),origin:profile,date:day,journey,profile:changed?undefined:before?.profile}
   try{writeSave(before,data)}
   catch(e){error.value=(e as Error).message;return}
   saved.value=data; restore()
+  if(!journey.through && !data.profile) go('interview')
+}
+function finishProfile(profile:Profile){
+  if(!saved.value || saved.value.journey?.through) return
+  const next={...saved.value,profile}
+  try{writeSave(saved.value,next)}
+  catch(e){error.value=(e as Error).message;return}
+  saved.value=next
+  restore()
 }
 function erase(){
   if(!confirm('确定要删除此浏览器里的起点档案吗？')) return
@@ -106,6 +117,8 @@ function erase(){
         </div>
       </form>
     </section>
+    <Interview v-else-if="stage==='interview' && saved" :origin="saved.origin" :initial="saved.profile"
+      @finish="finishProfile" @cancel="go('edit')"/>
     <section v-else-if="saved">
       <div class="kicker">起点 &nbsp; / &nbsp; {{date}}</div>
       <h1>{{saved.journey?.through ? '第 '+Math.ceil(saved.journey.through/12)+' 年' : '故事从这里开始。'}}</h1>
@@ -116,7 +129,9 @@ function erase(){
           <div v-if="origin[k]"><label>{{title}}</label><p>{{origin[k]}}{{k==='age'?' 岁':''}}</p></div>
         </template>
       </div>
+        <p v-if="saved.profile && summary(saved.profile)">你确认的补充 · {{summary(saved.profile)}}</p>
       </details>
+      <button v-if="!saved.journey?.through" @click="go('interview')">{{saved.profile?'修改补充信息':'补充起点信息'}}</button>
       <Timeline :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase"/>
     </section>
     <p v-if="error" class="error" role="alert">{{error}}</p>
