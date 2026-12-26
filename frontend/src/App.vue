@@ -1,172 +1,122 @@
-<script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import MarkdownIt from 'markdown-it'
-import { ArrowRight, ArrowUp, BookOpen, Check, CodeXml, Copy, Eye, EyeOff, LockKeyhole, LogOut, Menu, MessageSquare, PenLine, Plus, Trash2, UserRound, X } from '@lucide/vue'
+﻿<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ArrowLeft, ArrowRight, Feather, LockKeyhole, PencilLine, Sparkles, Trash2 } from '@lucide/vue'
 
-type Message = {role:'user'|'assistant'; content:string}
-type Conversation = {id:string; title:string; updatedAt:string}
-const md = new MarkdownIt({html:false, breaks:true}).disable('image')
-const token = ref(sessionStorage.getItem('token') || '')
-const user = ref(''), name = ref(''), password = ref(''), register = ref(false), visible = ref(false)
-const busy = ref(false), error = ref(''), drawer = ref(false), pending = ref('')
-const history = ref<Conversation[]>([]), messages = ref<Message[]>([]), active = ref('')
-const input = ref(''), feed = ref<HTMLElement>(), editor = ref<HTMLTextAreaElement>()
-const remove = ref<Conversation>(), dialog = ref<HTMLDialogElement>(), copied = ref(-1)
-const title = computed(() => history.value.find(c=>c.id===active.value)?.title || '新对话')
-const suggestions = [
-  {icon:BookOpen,title:'学习新知识',text:'用生活中的例子解释一下什么是递归，再给我一道练习题。'},
-  {icon:CodeXml,title:'写一段代码',text:'用 Java 写一个简单的待办清单，解释一下每个方法的作用。'},
-  {icon:PenLine,title:'整理思路',text:'帮我整理一份项目复盘提纲，先问我三个关键问题。'}
-]
-function logout(){
-  sessionStorage.removeItem('token')
-  token.value = user.value = active.value = input.value = password.value = error.value = ''
-  messages.value = []; history.value = []; drawer.value = register.value = visible.value = false
+type Origin = {age:string; present:string; wish:string; question:string}
+type Save = {text:string; origin:Origin; date:string}
+const fields = [
+  ['age','年龄','可以留空'],
+  ['present','现在的我','最近在过怎样的生活？'],
+  ['wish','在意的事','有什么一直想做的事？'],
+  ['question','心里的问号','最近在犹豫什么？']
+] as const
+const key='whatif:origin:v1'
+const empty=():Origin=>({age:'',present:'',wish:'',question:''})
+function readSave(): Save | undefined {
+  try {
+    const data=JSON.parse(localStorage.getItem(key) || 'null')
+    if (typeof data?.text==='string' && typeof data.date==='string' &&
+        fields.every(([k])=>typeof data.origin?.[k]==='string')) return data
+  } catch { /* 无法读取的档案不会自动覆盖。 */ }
 }
-async function api<T>(url:string, body?:object, method=body?'POST':'GET'):Promise<T>{
-  const res = await fetch(url,{method, headers:{'Content-Type':'application/json',Authorization:'Bearer '+token.value},
-    body: body ? JSON.stringify(body) : undefined})
-  if(res.status===401 && token.value) logout()
-  const data = await res.json()
-  if(!res.ok) throw new Error(data.message || '请求失败，请重试')
-  return data.data
+const saved=ref(readSave())
+const stage=ref<'write'|'edit'|'story'>(saved.value?'story':'write')
+const text=ref(saved.value?.text || '')
+const origin=ref<Origin>({...saved.value?.origin || empty()})
+const error=ref(''), busy=ref(false), ai=ref(false)
+const date=computed(()=>saved.value?.date || new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'}))
+const placeholder='我今年 21 岁，读大三。最近在做一个开源项目，毕业后是继续读书，还是去外地工作？'
+const examples=[placeholder,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我刚退休，想重新学会小时候喜欢的钢琴。']
+let example=0
+function go(next:typeof stage.value){ error.value=''; stage.value=next }
+function restore(){
+  if(!saved.value) return
+  text.value=saved.value.text; origin.value={...saved.value.origin}; go('story')
 }
-async function run(fn:()=>Promise<void>){
-  if(busy.value) return
-  busy.value = true; error.value = ''
-  try{ await fn() }catch(e){ error.value = e instanceof TypeError ? '连接失败，请检查本地服务。' : (e as Error).message }
-  finally{ busy.value=false; pending.value=''; await nextTick(); if(user.value) editor.value?.focus() }
+async function extract(){
+  if(busy.value || !text.value.trim()) return
+  busy.value=true; error.value=''
+  try {
+    const response=await fetch('/api/origin',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:text.value.trim(),ai:ai.value})})
+    if(!response.ok) throw new Error(response.status===503?'未配置 DeepSeek 密钥，可以关闭 AI 整理后重试。':'整理失败，请重试或直接手动填写。')
+    origin.value=await response.json()
+    go('edit')
+  } catch(e){error.value=e instanceof TypeError?'暂时无法连接本机服务，可以手动填写。':(e as Error).message}
+  finally{busy.value=false}
 }
-const base='/chat/conversations'
-async function refresh(){ history.value=await api<Conversation[]>(base) }
-async function load(){
-  user.value=await api<string>('/user/current')
-  await refresh()
+function save(){
+  const profile={...origin.value}
+  for(const [k] of fields) profile[k]=profile[k].trim()
+  if(!Object.values(profile).some(Boolean)){error.value='至少留下一条关于你的线索。';return}
+  if(profile.age && (!/^\d{1,3}$/.test(profile.age) || Number(profile.age)>125)){
+    error.value='年龄请填 0 到 125 的整数，或者留空。';return
+  }
+  const data={text:text.value.trim(),origin:profile,date:date.value}
+  try{localStorage.setItem(key,JSON.stringify(data))}
+  catch{error.value='浏览器不允许保存，请检查本地存储权限。';return}
+  saved.value=data; restore()
 }
-onMounted(()=>{ if(token.value) run(load) })
-function login(){
-  run(async()=>{
-    const data={username:name.value.trim(),password:password.value}
-    if(register.value) await api('/user/register',data)
-    token.value=await api<string>('/user/login',data)
-    sessionStorage.setItem('token',token.value)
-    password.value=''; register.value=false
-    await load()
-  })
-}
-async function bottom(){
-  await nextTick()
-  if(feed.value) feed.value.scrollTop=feed.value.scrollHeight
-}
-function select(id=''){
-  run(async()=>{
-    const rows=id ? await api<Message[]>(base+'/'+id) : []
-    active.value=id; messages.value=rows; drawer.value=false; input.value=''; copied.value=-1
-    await bottom()
-  })
-}
-function send(){
-  const text=input.value.trim()
-  if(!text) return
-  run(async()=>{
-    pending.value=text; input.value=''; await bottom()
-    let result
-    try{result=await api<{id:string;reply:string}>(base+(active.value?'/'+active.value:''),{message:text})}
-    catch(e){if(user.value) input.value=text; throw e}
-    active.value=result.id; pending.value=''
-    messages.value.push({role:'user',content:text},{role:'assistant',content:result.reply})
-    await bottom(); await refresh()
-  })
-}
-function keydown(e:KeyboardEvent){
-  if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send() }
-}
-function confirmDelete(){
-  const id=remove.value?.id
-  dialog.value?.close()
-  if(!id) return
-  run(async()=>{
-    await api(base+'/'+id,undefined,'DELETE')
-    history.value=history.value.filter(c=>c.id!==id)
-    if(active.value===id){ active.value=''; messages.value=[]; input.value='' }
-  })
-}
-async function copy(m:Message,i:number){
-  try{await navigator.clipboard.writeText(m.content); copied.value=i; setTimeout(()=>copied.value=-1,1600)}
-  catch{error.value='复制失败，请手动选择文字复制。'}
+function erase(){
+  if(!confirm('确定要删除此浏览器里的起点档案吗？')) return
+  localStorage.removeItem(key); saved.value=undefined; text.value=''; ai.value=false; origin.value=empty(); go('write')
 }
 </script>
 
 <template>
-  <main v-if="!user" class="auth">
-    <section class="art">
-      <div class="brand"><img src="/island.svg" alt="">屿言</div>
-      <h1>从一个问题，<br>到一片新天地。</h1>
-    </section>
-    <section class="entry">
-      <form @submit.prevent="login">
-        <div class="brand"><img src="/island.svg" alt="">屿言</div>
-        <h2>{{register?'创建账号':'欢迎回来'}}</h2>
-        <p>{{register?'注册后即可开始第一次对话':'登录屿言，继续你的对话'}}</p>
-        <label for="username">用户名</label>
-        <div class="field"><UserRound/><input id="username" v-model="name" autocomplete="username" maxlength="50" placeholder="请输入用户名" required></div>
-        <label for="password">密码</label>
-        <div class="field"><LockKeyhole/><input id="password" v-model="password" :type="visible?'text':'password'" :autocomplete="register?'new-password':'current-password'" placeholder="请输入密码" required>
-          <button type="button" :aria-label="visible?'隐藏密码':'显示密码'" @click="visible=!visible"><EyeOff v-if="visible"/><Eye v-else/></button>
+  <main>
+    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>序章 &nbsp; / &nbsp; 此刻</span></header>
+    <section v-if="stage==='write'">
+      <div class="kicker">PROLOGUE &nbsp; 00</div>
+      <h1>如果，换一条路呢？</h1>
+      <p class="lead">从今天的你开始，给另一种人生写下第一行。</p>
+      <form @submit.prevent="extract">
+        <div class="sheet">
+          <label for="self">写写现在的你</label>
+          <textarea id="self" v-model="text" :disabled="busy" maxlength="600" :placeholder="placeholder"></textarea>
+          <div class="line">
+            <button type="button" :disabled="busy" @click="text=examples[example++%examples.length]"><Feather/>试试示例</button>
+            <span>{{text.length}} / 600</span>
+          </div>
         </div>
-        <div class="error" role="alert" v-if="error">{{error}}</div>
-        <button class="primary submit" :disabled="busy">{{busy?'请稍候…':register?'注册并登录':'登录'}}<ArrowRight/></button>
-        <div class="switch">{{register?'已有账号？':'还没有账号？'}}<button type="button" :disabled="busy" @click="register=!register; error=''; visible=false">{{register?'返回登录':'立即注册'}}</button></div>
+        <label class="opt"><input type="checkbox" v-model="ai" :disabled="busy"><Sparkles/>用 AI 整理 <span>会将这段文字发给 DeepSeek</span></label>
+        <div class="actions">
+          <button class="primary" :disabled="busy || !text.trim()">{{busy?'正在整理…':'整理我的起点'}}<ArrowRight/></button>
+          <button type="button" :disabled="busy" @click="origin={...empty(),present:text};go('edit')">手动填写</button>
+          <button v-if="saved" type="button" @click="restore" :disabled="busy">取消</button>
+        </div>
       </form>
     </section>
-  </main>
-  <main v-else class="workspace">
-    <button class="shade" v-if="drawer" aria-label="关闭侧栏" @click="drawer=false"></button>
-    <aside :class="{open:drawer}">
-      <div class="brand"><img src="/island.svg" alt="">屿言<button class="mobile" @click="drawer=false" aria-label="关闭"><X/></button></div>
-      <button class="primary create" @click="select()" :disabled="busy"><Plus/>新对话</button>
-      <h3>历史对话</h3>
-      <nav>
-        <p v-if="!history.length">还没有聊天记录</p>
-        <div class="row" :class="{selected:c.id===active}" v-for="c in history" :key="c.id">
-          <button :disabled="busy" :title="c.title" @click="select(c.id)"><MessageSquare/><span>{{c.title}}</span></button>
-          <button :disabled="busy" aria-label="删除对话" @click="remove=c;dialog?.showModal()"><Trash2/></button>
+    <section v-else-if="stage==='edit'">
+      <div class="kicker">ORIGIN &nbsp; 00</div>
+      <h1>这是现在的你吗？</h1>
+      <p class="lead">改成你的说法。还没想好的地方，就留白。</p>
+      <form @submit.prevent="save">
+        <div class="sheet fields">
+          <label v-for="[k,title,hint] in fields" :key="k">{{title}}
+            <input v-if="k==='age'" v-model="origin.age" inputmode="numeric" maxlength="3" :placeholder="hint">
+            <textarea v-else rows="2" v-model="origin[k]" maxlength="600" :placeholder="hint"></textarea>
+          </label>
         </div>
-      </nav>
-      <footer><b>{{user.slice(0,1).toUpperCase()}}</b><span>{{user}}</span><button aria-label="退出登录" title="退出登录" :disabled="busy" @click="logout"><LogOut/></button></footer>
-    </aside>
-    <section class="chat">
-      <header><button class="mobile" @click="drawer=true" aria-label="打开菜单"><Menu/></button><span>{{title}}</span><small>DeepSeek</small></header>
-      <div class="feed" ref="feed">
-        <section class="welcome" v-if="!messages.length && !pending">
-          <img src="/island.svg" alt="">
-          <h2>你好，{{user}}</h2>
-          <p>今天想聊点什么？</p>
-          <div class="topics">
-            <button v-for="s in suggestions" :key="s.title" @click="input=s.text;editor?.focus()"><component :is="s.icon"/>{{s.title}}</button>
-          </div>
-        </section>
-        <section v-else class="turns">
-          <article v-for="(m,i) in messages" :class="m.role" :key="i">
-            <template v-if="m.role==='assistant'">
-              <strong><img src="/island.svg" alt="">屿言</strong>
-              <div class="reply" v-html="md.render(m.content)"></div>
-              <button @click="copy(m,i)" aria-label="复制回答"><Check v-if="copied===i"/><Copy v-else/>{{copied===i?'已复制':'复制'}}</button>
-            </template>
-            <template v-else>{{m.content}}</template>
-          </article>
-          <template v-if="pending"><article class="user">{{pending}}</article><strong class="thinking"><img src="/island.svg" alt="">正在思考…</strong></template>
-        </section>
-      </div>
-      <section class="bottom">
-        <div role="alert" class="error" v-if="error">{{error}}</div>
-        <div class="composer">
-          <textarea ref="editor" rows="2" v-model="input" aria-label="消息" placeholder="给屿言发消息…" maxlength="8000" :disabled="busy" @keydown="keydown"></textarea>
-          <div><span>Enter 发送 · Shift + Enter 换行</span><button class="primary" :disabled="busy||!input.trim()" aria-label="发送" @click="send"><ArrowUp/></button></div>
+        <div class="actions">
+          <button class="primary">保存起点<ArrowRight/></button>
+          <button type="button" @click="go('write')"><ArrowLeft/>改写自述</button>
+          <button v-if="saved" type="button" @click="restore">取消</button>
         </div>
-        <small>内容由 AI 生成，请核实重要信息</small>
-      </section>
+      </form>
     </section>
-    <dialog ref="dialog"><h2>删除这段对话？</h2><p>「{{remove?.title}}」的全部消息将被永久删除。</p><div><button @click="dialog?.close()">取消</button><button class="danger" @click="confirmDelete">确认删除</button></div></dialog>
+    <section v-else>
+      <div class="kicker">DAY 00 &nbsp; / &nbsp; {{date}}</div>
+      <h1>故事从这里开始。</h1>
+      <div class="sheet story">
+        <template v-for="[k,title] in fields" :key="k">
+          <div v-if="origin[k]"><label>{{title}}</label><p>{{origin[k]}}{{k==='age'?' 岁':''}}</p></div>
+        </template>
+      </div>
+      <p class="note">起点已保存。序章到这里结束，时间还没有往前走。</p>
+      <div class="actions"><button @click="go('edit')"><PencilLine/>修改起点</button><button @click="erase"><Trash2/>删除档案</button></div>
+    </section>
+    <p v-if="error" class="error" role="alert">{{error}}</p>
+    <footer><LockKeyhole/>档案仅保存在此浏览器 · 无需注册</footer>
   </main>
 </template>

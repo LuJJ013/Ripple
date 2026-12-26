@@ -1,13 +1,13 @@
-package com.jjlu.aiassistant;
+package com.jjlu.whatif;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class AiAssistantApplication {
+public class WhatIfApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(AiAssistantApplication.class, args);
+        SpringApplication.run(WhatIfApplication.class, args);
     }
 
 }

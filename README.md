@@ -1,57 +1,48 @@
-﻿# 屿言 · AI 助手
+﻿# WhatIf · 如果，换一条路呢？
 
-使用 Java 17、Spring Boot MVC、MyBatis-Plus、JdbcTemplate 和 MySQL 8 管理用户与聊天记录。Vue 3 + TypeScript 提供网页，WebClient 直接调用 DeepSeek。支持注册、登录、Markdown 回复、复制、历史记录和删除会话。
+一款从当下出发的 2D 文字人生模拟网页游戏。你可以带着还没完成的计划、在意的人和悬而未决的问题进入故事。这里没有标准答案，也没有人生总分。
 
-## Windows 一键启动
+![WhatIf 序章的桌面网页截图](docs/prologue.png)
 
-本机已配置好时，双击项目目录的 **start.cmd**，或者在 PowerShell 中运行 `.\start.cmd`。无需修改 PowerShell 执行策略。
+## 序章 · 此刻
 
-启动器检查本机 MySQL，按需安装前端依赖并构建 Vue 页面，然后启动 Spring Boot。服务就绪后自动打开 [本机首页](http://127.0.0.1:8080/)。网页和接口共用 8080 端口。保留终端窗口，按 Ctrl+C 停止应用，MySQL 继续运行。
+这是第一个可运行版本。打开网页，写下几句近况，或者点「试试示例」。
 
-- 第一次启动需要联网下载依赖，后续启动会复用已构建的页面。设置 ASSISTANT_OPEN_BROWSER=false 可关闭自动打开浏览器。
-- 若本机 3306 端口未监听，启动器尝试启动 MySQL80。服务名可以用 MYSQL_SERVICE 指定。如果 Windows 拒绝启动服务，请在系统“服务”中启动 MySQL。指定 DB_URL 时跳过此检查，数据库连接由 Spring Boot 验证。
-- 如果提示端口被占用，先检查是否已经在运行。默认仅监听本机 127.0.0.1。
-- 首次使用点击“立即注册”。Enter 发送，Shift + Enter 换行。点击左侧“新对话”可开始独立会话。首次回复成功后才保存会话。删除会话将同时删除全部消息。
+> 我刚退休，想重新学会小时候喜欢的钢琴。
 
-## 换电脑或首次配置
+点击「整理我的起点」，检查年龄、现状、在意的事和心里的问号。没提到的部分可以留白，也可以完全手动填写。保存后会得到一页带日期的个人档案，随时可以回来修改或删除。
 
-1. 安装 JDK 17、Node.js 22.12 或更高版本及 MySQL 8。在 MySQL 中创建 ai_assistant 数据库，授权应用账号在该库建表、读写。启动时通过 src/main/resources/schema.sql 创建缺失的表。
-2. 在项目目录创建 local-secrets.yml，填入数据库凭据和至少 32 字节的随机 JWT 密钥。此文件已被 Git 忽略。更换 JWT 密钥后需要重新登录。
+**当前体验到保存起点为止。** 下一步计划让时间自动推进到第一个生活片段。自由干预、平行世界与跨时间线对话尚未实现。
 
-```yaml
-spring:
-  datasource:
-    username: "填写数据库用户名"
-    password: "填写数据库密码"
-security:
-  jwt-secret: "请替换为随机密钥"
+## 在本机运行
+
+准备 JDK 17 和 Node.js 22.12 或更高版本。首次启动需要联网下载依赖。无需数据库、注册或模型密钥。
+
+```powershell
+git clone https://github.com/LuJJ013/WhatIf.git
+cd WhatIf
+.\start.cmd
 ```
 
-3. 用环境变量 DEEPSEEK_API_KEY 提供密钥，或在仓库上一级的 DSAPI.txt 中保存单行密钥。环境变量优先。模型默认 deepseek-flash，可通过 DEEPSEEK_MODEL 更改。请勿提交凭据。
-4. 运行 start.cmd。直接从 IDE 启动 Java 时需要先在 frontend 目录执行 npm ci 和 npm run build，在项目根目录启动 Java，并单独配置 DEEPSEEK_API_KEY。
+Windows 上也可直接双击 start.cmd。启动器会构建 Vue 页面，启动 Spring Boot 并打开 [本机页面](http://127.0.0.1:8080/)。保持终端开启，按 Ctrl+C 停止。设置 WHATIF_OPEN_BROWSER=false 可以关闭自动打开浏览器。
 
-## 接口
+macOS / Linux 在项目根目录执行以下命令。
 
-| 请求 | 请求体 | 返回的 data |
-|---|---|---|
-| POST /user/register | {"username":"alice","password":"请替换"} | 注册成功 |
-| POST /user/login | 同上 | JWT |
-| GET /user/current | 无 | 当前用户名 |
-| POST /chat/send | {"message":"你好"} | 单轮回复，不保存 |
-| POST /chat/conversations | {"message":"你好"} | 新会话 id 和 reply |
-| POST /chat/conversations/{id} | {"message":"继续"} | 会话 id 和 reply |
-| GET /chat/conversations | 无 | 当前用户的会话列表 |
-| GET /chat/conversations/{id} | 无 | 按时间排序的消息 |
-| DELETE /chat/conversations/{id} | 无 | null |
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+sh mvnw spring-boot:run
+```
 
-POST 使用 application/json。除登录注册外均需要 Authorization 请求头，值为 Bearer 加空格和登录取得的 JWT。DeepSeek 密钥仅供服务端使用。
+## 隐私与 AI
 
-## 一条消息如何处理
+- 默认使用本机 Java 规则拆分中文自述。规则可能分错，请在保存前核对。
+- 只有勾选「用 AI 整理」再提交时，后端才将自述发给 DeepSeek。可用 DEEPSEEK_API_KEY 环境变量配置，Windows 启动器也支持仓库上一级的 DSAPI.txt。请勿提交密钥。
+- 每个浏览器站点只保留一份档案，包含原始自述和确认后的字段。清除站点数据会删除档案。共享电脑上建议用化名，体验后删除档案。
+- 后端默认只监听 127.0.0.1。可选 AI 接口没有账号鉴权或额度限制，请勿直接暴露在公网。
 
-JwtInterceptor 验证登录身份。ChatController 接收请求，ChatService 校验消息并通过 ConversationStore 获取该用户本次会话的历史。最多带入最近 10 轮、约 32000 个 UTF-16 单元的历史，单次输入上限 8000 个 UTF-16 单元。DeepSeekServiceImpl 发送请求，最多等待 60 秒。成功后一次事务保存提问和回复，并用版本号防止并发覆盖。前端等待完整回答后显示，尚未实现流式输出。
+## 代码入口
 
-## 开发与测试
-
-- 项目根目录运行 `.\mvnw.cmd test`。自动化测试使用 H2 和本地模拟服务，无需真实模型密钥。
-- 前端目录运行 `npm.cmd ci` 和 `npm.cmd run build` 完成依赖安装、类型检查和构建。开发时可运行 `npx.cmd vite`，由 Vite 代理本机后端请求。
-- 打包前先完成前端构建，再运行 `.\mvnw.cmd package`。
+- [起点整理](src/main/java/com/jjlu/whatif/OriginController.java) 接收 POST /api/origin，支持本地规则和可选的 DeepSeek JSON 提取。
+- [序章页面](frontend/src/App.vue) 使用 Vue 3 与 TypeScript 管理自述、编辑和档案三个状态。
+- [自动化测试](src/test/java/com/jjlu/whatif/OriginTests.java) 可通过 `.\mvnw.cmd test` 运行，无需模型密钥。
