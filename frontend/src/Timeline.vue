@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref} from 'vue'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {duration,maxYears,newJourney,writeSave,type Save} from './archive'
 
 import CharacterLog from './CharacterLog.vue'
@@ -19,7 +19,23 @@ const yearEnd=computed(()=>Math.min(horizon.value,(Math.floor(month.value/12)+1)
 const age=computed(()=>props.save.origin.age ? Number(props.save.origin.age)+Math.floor(month.value/12) : null)
 const playing=ref(false), pending=ref(false), error=ref('')
 const done=computed(()=>month.value>=horizon.value)
+type Prompt = {month:number; kind:string; prompt:string; options:{id:string;label:string}[]}
+const prompt=ref<Prompt>()
+const interactive=computed(()=>!month.value || run.value?.version===3)
+const automatic=ref(run.value?.automatic ?? false)
+const speeds=[1,2,5,10]
+const speed=ref(2)
+const delay=computed(()=>5000/speed.value)
+const choiceBox=ref<HTMLElement>()
 let timer:number|undefined
+function schedule(){
+  window.clearTimeout(timer)
+  if(playing.value) timer=window.setTimeout(step,delay.value)
+}
+watch(speed,()=>{if(!pending.value) schedule()})
+watch(prompt,point=>{
+  if(point) choiceBox.value?.focus({preventScroll:false})
+},{flush:'post'})
 let controller:AbortController|undefined
 
 function pause(){
@@ -27,7 +43,7 @@ function pause(){
   window.clearTimeout(timer)
   controller?.abort()
 }
-async function load(through:number){
+async function load(through:number,answer?:string){
   if(pending.value) return
   const previous=props.save
   const journey=previous.journey ? {...previous.journey} : newJourney(previous.date)
@@ -37,25 +53,42 @@ async function load(through:number){
   controller=new AbortController()
   const signal=controller.signal
   try{
-    const res=await fetch('/api/simulation/v'+journey.version+'/replay',{
-      method:'POST',signal,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({origin:previous.origin,start:journey.start,seed:journey.seed,years:years.value,through})
+    const request={origin:previous.origin,start:journey.start,seed:journey.seed,years:years.value,through}
+    // 已经结算的旧月份仍用原规则，从下一月加入选择。
+    const from=journey.interactiveFrom ?? journey.through+1
+    const useChoices=journey.version===3 && through>=from
+    const answers={...journey.answers}
+    if(answer && prompt.value) answers[prompt.value.month]=answer
+    const payload=useChoices
+      ? {journey:request,interactiveFrom:from,manual:!automatic.value,answers}
+      : request
+    const res=await fetch('/api/simulation/v'+journey.version+(useChoices?'/play':'/replay'),{
+      method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
     })
     if(!res.ok) throw new Error('推演请求失败，请检查起点后重试。')
     const data=await res.json()
     if(signal.aborted) return
     if(journey.version===3 && !data.events?.every(isLifeEvent))
       throw new Error('人物状态不完整，已暂停。')
-    if(data.horizon!==horizon.value || data.events?.length!==through || data.events.at(-1)?.month!==through)
+    const reached=data.pending ? data.pending.month-1 : through
+    if(reached<journey.through || reached>through || data.horizon!==horizon.value ||
+       data.events?.length!==reached || data.events.at(-1)?.month!==reached)
       throw new Error('时间线不完整，已暂停。')
-    if(through!==journey.through){
-      const next={...previous,journey:{...journey,years:years.value,through}}
+    if(through!==journey.through || answer){
+      if(useChoices){
+        journey.interactiveFrom=from
+        journey.answers=data.answers
+        journey.awaiting=!!data.pending
+        journey.automatic=automatic.value
+      }
+      const next={...previous,journey:{...journey,years:years.value,through:reached}}
       writeSave(previous,next)
       emit('update',next)
     }
     events.value=data.events
-    if(through>=data.horizon) playing.value=false
-    if(playing.value) timer=window.setTimeout(step,5000)
+    prompt.value=data.pending ?? undefined
+    if(reached>=data.horizon || prompt.value) playing.value=false
+    schedule()
   }catch(e){
     playing.value=false
     if(!signal.aborted) error.value=e instanceof TypeError
@@ -83,8 +116,12 @@ function changeDuration(event:EventTarget | null){
     error.value=(e as Error).message
   }
 }
+function resolve(id:string){
+  if(prompt.value && !pending.value) load(prompt.value.month,id)
+}
 function step(){
-  if(month.value && !current.value) return load(month.value)
+  if(prompt.value) return
+  if(month.value && !current.value) return load(month.value+(run.value?.awaiting?1:0))
   if(!done.value) return load(month.value+1)
 }
 function play(){
@@ -96,7 +133,7 @@ function visibility(){
   if(document.hidden && playing.value) pause()
 }
 onMounted(()=>{
-  if(month.value) load(month.value)
+  if(month.value) step()
   document.addEventListener('visibilitychange',visibility)
 })
 onUnmounted(()=>{
@@ -113,6 +150,27 @@ onUnmounted(()=>{
     <span>{{month}} / {{horizon}} 个月</span>
     <span v-if="age!==null">约 {{age}} 岁</span>
   </label>
+  <div v-if="!done" class="duration">
+    <label>播放速度
+      <select v-model.number="speed" aria-label="播放速度">
+        <option v-for="s in speeds" :value="s" :key="s">{{s}}×</option>
+      </select>
+    </label>
+    <label v-if="interactive">关键选择
+      <select v-model="automatic" :disabled="pending || !!prompt" aria-label="关键选择">
+        <option :value="false">由我决定</option>
+        <option :value="true">人物自动决定</option>
+      </select>
+    </label>
+  </div>
+  <p v-if="interactive" class="note">关系和邀约来自虚构情境，不代表你的真实社交圈。</p>
+  <div v-if="prompt" ref="choiceBox" class="sheet decision" tabindex="-1" role="group" aria-label="等待选择">
+    <label>第 {{prompt.month}} 个月 · 虚构情境 · 已暂停</label>
+    <p>{{prompt.prompt}}</p>
+    <button v-for="option in prompt.options" :key="option.id" :disabled="pending"
+            @click="resolve(option.id)">{{option.label}}</button>
+    <button :disabled="pending" @click="resolve('AUTO')">这次交给人物决定</button>
+  </div>
   <CharacterLog v-if="lifeEvents.length" :events="lifeEvents" @pause="pause"/>
   <p v-if="month && run?.version!==3" class="note">这份旧档沿用原版规则。新起点会使用动态人物推演。</p>
   <div v-if="current && !lifeEvents.length" class="sheet story" aria-live="polite">
@@ -122,11 +180,11 @@ onUnmounted(()=>{
     </div>
   </div>
   <p class="note" v-if="done">已走过 {{years}} 年。可以回看往事{{years<maxYears?'，或延长推演时间继续观察':''}}。</p>
-  <p class="note" v-else>本地规则模拟 · 每 5 秒推进一个月 · 共 {{horizon}} 个月</p>
+  <p class="note" v-else-if="!prompt">每 {{delay/1000}} 秒推进一个月 · 共 {{horizon}} 个月</p>
   <p class="error" v-if="error" role="alert">{{error}}</p>
   <div class="actions">
     <button v-if="month && !current" class="primary" :disabled="pending" @click="step">{{pending?'正在恢复…':'恢复时间线'}}</button>
-    <template v-else-if="!done">
+    <template v-else-if="!done && !prompt">
       <button class="primary" :disabled="pending && !playing" @click="play">{{playing?'暂停':month?'继续推演':'开始推演'}}</button>
       <button :disabled="playing||pending" @click="step">推进一个月</button>
       <button :disabled="playing||pending" @click="load(yearEnd)">推进至第 {{yearEnd/12}} 年末</button>
@@ -148,6 +206,10 @@ onUnmounted(()=>{
 </template>
 
 <style scoped>
+.decision{margin-top:12px;outline-color:var(--gold)}
+.decision button{padding:10px 0;text-align:left;width:100%;border-top:1px solid var(--line)}
+.decision button:last-child{color:var(--muted)}
+.duration label{display:flex;align-items:center;gap:8px}
 .duration{margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .duration span{color:var(--muted)}
 select{font:inherit;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:#232b45;color:inherit}

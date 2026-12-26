@@ -45,7 +45,7 @@ watch(()=>current.value.month,()=>viewed.value=undefined)
     <p>目前更在意 · {{priorities[state.priority]}}</p>
     <dl>
       <template v-for="[key,name] in metrics" :key="key">
-        <template v-if="key!=='familyTime' || state.familyTime">
+        <template v-if="(key!=='familyTime' || state.familyTime) && (key!=='trust' || state.trust)">
           <dt>{{name}}</dt><dd>{{state[key]}}</dd>
         </template>
       </template>
