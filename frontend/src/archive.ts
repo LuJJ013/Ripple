@@ -1,5 +1,7 @@
 export type Origin = {age:string; present:string; wish:string; question:string}
-export type Journey = {version:1; start:string; seed:number; through:number}
+export const defaultYears=5
+export const maxYears=10
+export type Journey = {version:1; years?:number; start:string; seed:number; through:number}
 export type Save = {text:string; origin:Origin; date:string; journey?:Journey}
 const key='whatif:origin:v1'
 
@@ -14,6 +16,11 @@ export function newJourney(date:string):Journey {
     seed:crypto.getRandomValues(new Uint32Array(1))[0],through:0}
 }
 
+// 老存档已开始的维持一年，未开始的按新默认值处理。读取时不改写旧数据。
+export function duration(run?:Journey) {
+  return run?.years ?? (run?.through ? 1 : defaultYears)
+}
+
 export function readSave(): Save | undefined {
   const raw=localStorage.getItem(key)
   if (!raw) return
@@ -22,7 +29,8 @@ export function readSave(): Save | undefined {
   if (typeof data?.text!=='string' || typeof data.date!=='string' ||
       !Object.keys(empty()).every(k=>typeof data.origin?.[k]==='string') ||
       (run!==undefined && (run?.version!==1 || !Number.isInteger(run.seed) ||
-        !Number.isInteger(run.through) || run.through<0 || run.through>12 ||
+        !Number.isInteger(run.through) || run.through<0 || run.through>duration(run)*12 ||
+        (run.years!==undefined && (!Number.isInteger(run.years) || run.years<1 || run.years>maxYears)) ||
         !/^\d{4}-(0[1-9]|1[0-2])$/.test(run.start)))) {
     throw new Error('无法识别档案版本')
   }

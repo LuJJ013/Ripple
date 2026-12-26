@@ -56,10 +56,34 @@ class SimulationTests {
                 """;
         String url = "/api/simulation/v1/replay";
         mvc.perform(post(url).contentType("application/json").content(payload.formatted(1)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.events[0].month").value(1));
-        for (int month : new int[]{0, 13}) {
+                .andExpect(status().isOk()).andExpect(jsonPath("$.events[0].month").value(1))
+                .andExpect(jsonPath("$.horizon").value(60));
+        var template = payload.replace("\"seed\":1", "\"years\":%d,\"seed\":1");
+        for (int years : new int[]{0, 11, 1}) {
+            mvc.perform(post(url).contentType("application/json").content(template.formatted(years, 13)))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(url).contentType("application/json").content(template.formatted(10, 120)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.events.length()").value(120));
+        for (int month : new int[]{0, 61}) {
             mvc.perform(post(url).contentType("application/json").content(payload.formatted(month)))
                     .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test void lengthDoesNotChangePastEvents() {
+        for (int seed = 0; seed < 50; seed++) {
+            var journey = new Simulation.Journey(origin, start, seed);
+            var decade = engine.replay(journey, 120, 10).events();
+            for (int years = 1; years <= 10; years++) {
+                int months = years * 12;
+                var result = engine.replay(journey, months, years);
+                assertEquals(months, result.horizon());
+                assertEquals(decade.subList(0, months), result.events());
+                var last = result.events().get(months - 1);
+                assertEquals(start.plusYears(years), last.date());
+                assertFalse(last.after().waitingForReply());
+            }
         }
     }
 }

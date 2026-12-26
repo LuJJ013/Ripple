@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed, onMounted, onUnmounted, ref} from 'vue'
-import {newJourney,writeSave,type Save} from './archive'
+import {duration,maxYears,newJourney,writeSave,type Save} from './archive'
 
 type Event = {
   month:number; date:string; text:string; action:string; causeMonth:number
@@ -12,7 +12,12 @@ const events=ref<Event[]>([])
 const current=computed(()=>events.value.at(-1))
 const run=computed(()=>props.save.journey)
 const month=computed(()=>run.value?.through ?? 0)
-const horizon=ref(12), playing=ref(false), pending=ref(false), error=ref('')
+const years=ref(duration(run.value))
+const horizon=computed(()=>years.value*12)
+const choices=Array.from({length:maxYears},(_,i)=>i+1)
+const yearEnd=computed(()=>Math.min(horizon.value,(Math.floor(month.value/12)+1)*12))
+const age=computed(()=>props.save.origin.age ? Number(props.save.origin.age)+Math.floor(month.value/12) : null)
+const playing=ref(false), pending=ref(false), error=ref('')
 const done=computed(()=>month.value>=horizon.value)
 let timer:number|undefined
 let controller:AbortController|undefined
@@ -33,20 +38,19 @@ async function load(through:number){
   try{
     const res=await fetch('/api/simulation/v'+journey.version+'/replay',{
       method:'POST',signal,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({origin:previous.origin,start:journey.start,seed:journey.seed,through})
+      body:JSON.stringify({origin:previous.origin,start:journey.start,seed:journey.seed,years:years.value,through})
     })
     if(!res.ok) throw new Error('推演请求失败，请检查起点后重试。')
     const data=await res.json()
     if(signal.aborted) return
-    if(data.events?.length!==through || data.events.at(-1)?.month!==through)
+    if(data.horizon!==horizon.value || data.events?.length!==through || data.events.at(-1)?.month!==through)
       throw new Error('时间线不完整，已暂停。')
     if(through!==journey.through){
-      const next={...previous,journey:{...journey,through}}
+      const next={...previous,journey:{...journey,years:years.value,through}}
       writeSave(previous,next)
       emit('update',next)
     }
     events.value=data.events
-    horizon.value=data.horizon
     if(through>=data.horizon) playing.value=false
     if(playing.value) timer=window.setTimeout(step,5000)
   }catch(e){
@@ -59,6 +63,22 @@ async function load(through:number){
   }
 }
 
+function changeDuration(event:EventTarget | null){
+  const select=event as HTMLSelectElement
+  const value=Number(select.value)
+  const previous=props.save
+  const journey=previous.journey ?? newJourney(previous.date)
+  const next={...previous, journey:{...journey,years:value}}
+  try{
+    writeSave(previous,next)
+    years.value=value
+    emit('update',next)
+    error.value=''
+  }catch(e){
+    select.value=String(years.value)
+    error.value=(e as Error).message
+  }
+}
 function step(){
   if(month.value && !current.value) return load(month.value)
   if(!done.value) return load(month.value+1)
@@ -82,13 +102,20 @@ onUnmounted(()=>{
 </script>
 
 <template>
+  <label class="duration">推演时长
+    <select :value="years" @change="changeDuration($event.target)" :disabled="pending || playing">
+      <option v-for="n in choices" :key="n" :value="n" :disabled="n*12<month">{{n}} 年</option>
+    </select>
+    <span>{{month}} / {{horizon}} 个月</span>
+    <span v-if="age!==null">约 {{age}} 岁</span>
+  </label>
   <div v-if="current" class="sheet story" aria-live="polite">
     <div><label>{{current.date}} · 第 {{current.month}} 个月</label>
       <p>{{current.text}}</p>
       <small v-if="current.causeMonth">接续第 {{current.causeMonth}} 个月的经历</small>
     </div>
   </div>
-  <p class="note" v-if="done">这一年的推演到此为止，可以回看每个月发生的事。</p>
+  <p class="note" v-if="done">已走过 {{years}} 年。可以回看往事{{years<maxYears?'，或延长推演时间继续观察':''}}。</p>
   <p class="note" v-else>本地规则模拟 · 每 5 秒推进一个月 · 共 {{horizon}} 个月</p>
   <p class="error" v-if="error" role="alert">{{error}}</p>
   <div class="actions">
@@ -96,6 +123,7 @@ onUnmounted(()=>{
     <template v-else-if="!done">
       <button class="primary" :disabled="pending && !playing" @click="play">{{playing?'暂停':month?'继续推演':'开始推演'}}</button>
       <button :disabled="playing||pending" @click="step">推进一个月</button>
+      <button :disabled="playing||pending" @click="load(yearEnd)">推进至第 {{yearEnd/12}} 年末</button>
     </template>
   </div>
   <details v-if="events.length>1" @toggle="($event.target as HTMLDetailsElement).open && pause()">
@@ -113,6 +141,9 @@ onUnmounted(()=>{
 </template>
 
 <style scoped>
+.duration{margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.duration span{color:var(--muted)}
+select{font:inherit;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:#232b45;color:inherit}
 details{margin-top:24px}
 summary{cursor:pointer}
 small{color:var(--muted)}

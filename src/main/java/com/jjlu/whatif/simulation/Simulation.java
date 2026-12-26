@@ -6,7 +6,8 @@ import java.util.Random;
 
 /** 只依赖 JDK。每次从起点重放到目标月份，不读系统时间，不持有用户状态。 */
 public final class Simulation {
-    public static final int HORIZON = 12;
+    public static final int DEFAULT_YEARS = 5;
+    public static final int MAX_YEARS = 10;
 
     public record Journey(Origin origin, YearMonth start, long seed) {}
     public record State(int energy, int progress, int lastActionMonth, boolean waitingForReply) {
@@ -17,7 +18,11 @@ public final class Simulation {
     public record Timeline(List<Event> events, int horizon) {}
 
     public Timeline replay(Journey journey, int through) {
-        if (through < 1 || through > HORIZON) throw new IllegalArgumentException("month");
+        return replay(journey, through, DEFAULT_YEARS);
+    }
+
+    public Timeline replay(Journey journey, int through, int years) {
+        if (years < 1 || years > MAX_YEARS || through < 1 || through > years * 12) throw new IllegalArgumentException("month");
         var events = new java.util.ArrayList<Event>();
         var state = State.initial();
         var track = Track.forOrigin(journey.origin());
@@ -35,7 +40,7 @@ public final class Simulation {
                     track.describe(action, journey.origin(), state, month), next));
             state = next;
         }
-        return new Timeline(List.copyOf(events), HORIZON);
+        return new Timeline(List.copyOf(events), years * 12);
     }
 
     private Action choose(State state, int month, int chance) {
@@ -45,7 +50,8 @@ public final class Simulation {
         if (state.progress() == 3) return Action.MILESTONE;
         if (state.progress() == 6) return Action.REFLECT;
         if (chance < 20 && state.lastActionMonth() == month - 1) return Action.DELAY;
-        if (chance < 52 && month < HORIZON) return Action.ASK;
+        // 年末不发起跨年的请求。延长观察窗口时不改变已经发生的事件。
+        if (chance < 52 && month % 12 != 0) return Action.ASK;
         return Action.PRACTICE;
     }
 

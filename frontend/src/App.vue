@@ -66,7 +66,7 @@ function erase(){
 
 <template>
   <main>
-    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='story' && saved?.journey?.through ? '第一年' : '序章 · 此刻'}}</span></header>
+    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='story' && saved?.journey?.through ? '观察模式' : '序章 · 此刻'}}</span></header>
     <section v-if="stage==='write'">
       <div class="kicker">PROLOGUE &nbsp; 00</div>
       <h1>如果，换一条路呢？</h1>
@@ -108,7 +108,7 @@ function erase(){
     </section>
     <section v-else-if="saved">
       <div class="kicker">起点 &nbsp; / &nbsp; {{date}}</div>
-      <h1>{{saved.journey?.through ? '第一年' : '故事从这里开始。'}}</h1>
+      <h1>{{saved.journey?.through ? '第 '+Math.ceil(saved.journey.through/12)+' 年' : '故事从这里开始。'}}</h1>
       <details :open="!saved.journey?.through">
       <summary>起点档案</summary>
       <div class="sheet story">

@@ -13,15 +13,17 @@ import java.time.YearMonth;
 public class SimulationController {
     private final Simulation engine = new Simulation();
 
-    public record Request(Origin origin, YearMonth start, Long seed, int through) {}
+    public record Request(Origin origin, YearMonth start, Long seed, int through, Integer years) {}
 
     @PostMapping("/replay")
     public Simulation.Timeline replay(@RequestBody Request input) {
-        if (input.origin() == null || !input.origin().valid() || input.start() == null
-                || input.start().getYear() < 1 || input.start().getYear() > 9998
-                || input.seed() == null || input.through() < 1 || input.through() > Simulation.HORIZON) {
+        int years = input.years() == null ? Simulation.DEFAULT_YEARS : input.years();
+        if (years < 1 || years > Simulation.MAX_YEARS
+                || input.origin() == null || !input.origin().valid() || input.start() == null
+                || input.start().getYear() < 1 || input.start().getYear() > 9999 - years
+                || input.seed() == null || input.through() < 1 || input.through() > years * 12) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return engine.replay(new Simulation.Journey(input.origin(), input.start(), input.seed()), input.through());
+        return engine.replay(new Simulation.Journey(input.origin(), input.start(), input.seed()), input.through(), years);
     }
 }
