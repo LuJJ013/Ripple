@@ -15,6 +15,7 @@ import org.springframework.web.reactive.function.client.WebClientRequestExceptio
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeoutException;
 
 @Service
@@ -36,7 +37,7 @@ public class DeepSeekServiceImpl implements AiService {
     }
 
     @Override
-    public String chat(String message) {
+    public String chat(List<DeepSeekRequest.Message> messages) {
         if (!StringUtils.hasText(apiKey)) {
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "请配置 DEEPSEEK_API_KEY");
         }
@@ -45,7 +46,7 @@ public class DeepSeekServiceImpl implements AiService {
                 .uri("/chat/completions")
                 .headers(headers -> headers.setBearerAuth(apiKey))
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(DeepSeekRequest.singleTurn(model, message))
+                .bodyValue(new DeepSeekRequest(model, messages, false))
                 .retrieve()
                 .bodyToMono(DeepSeekResponse.class)
                 .timeout(timeout)
