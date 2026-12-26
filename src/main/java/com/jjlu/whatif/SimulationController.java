@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.YearMonth;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/simulation")
@@ -31,6 +32,23 @@ public class SimulationController {
         int years = validate(input);
         var journey = new Simulation.Journey(input.origin(), input.start(), input.seed());
         return new LifeEngine().replay(journey, input.through(), years);
+    }
+
+    public record PlayRequest(Request journey, int interactiveFrom, boolean manual, Map<Integer,String> answers) {}
+
+    @PostMapping("/v3/play")
+    public LifeEngine.Timeline play(@RequestBody PlayRequest request) {
+        var input = request.journey();
+        if (input == null || request.answers() == null || request.interactiveFrom() > input.through())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        int years = validate(input);
+        var journey = new Simulation.Journey(input.origin(), input.start(), input.seed());
+        try {
+            return new LifeEngine().play(journey, input.through(), years, request.interactiveFrom(),
+                    request.manual(), request.answers());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
     }
 
     private int validate(Request input) {

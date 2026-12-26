@@ -24,6 +24,8 @@ final class LifeStory {
         };
     }
 
+    String challenge() { return challenge; }
+
     String tell(LifeEngine.Action action, LifeState before, LifeState after, int month) {
         int count = counts.merge(action, 1, Integer::sum);
         return switch (action) {

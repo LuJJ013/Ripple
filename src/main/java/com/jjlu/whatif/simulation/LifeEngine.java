@@ -3,6 +3,8 @@ package com.jjlu.whatif.simulation;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Random;
 
 import static com.jjlu.whatif.simulation.LifeEngine.Action.*;
@@ -20,7 +22,7 @@ public final class LifeEngine {
     }
     public record Event(int month, YearMonth date, Action action, String title, int causeMonth,
                         String reason, String text, LifeState after) {}
-    public record Timeline(List<Event> events, int horizon) {}
+    public record Timeline(List<Event> events, int horizon, ChoicePoint pending, Map<Integer,String> answers) {}
     record Decision(Action action, int cause, String reason) {}
     record Opportunity(int encounter, int difficulty) {
         static Opportunity at(long seed, int month) {
@@ -30,6 +32,17 @@ public final class LifeEngine {
     }
 
     public Timeline replay(Simulation.Journey journey, int through, int years) {
+        return play(journey, through, years, through + 1, false, Map.of());
+    }
+
+    public Timeline play(Simulation.Journey journey, int through, int years, int interactiveFrom,
+                         boolean manual, Map<Integer,String> answers) {
+        if (interactiveFrom < 1 || interactiveFrom > through + 1 || answers.size() > through)
+            throw new IllegalArgumentException("invalid choice window");
+        var resolved = new LinkedHashMap<Integer,String>();
+        ChoicePoint pending = null;
+        boolean solo = false;
+        int nextMeeting = 2, nextOffer = 2;
         if (years < 1 || years > Simulation.MAX_YEARS || through < 1 || through > years * 12) {
             throw new IllegalArgumentException("month");
         }
@@ -41,6 +54,29 @@ public final class LifeEngine {
         for (int month = 1; month <= through; month++) {
             var opportunity = Opportunity.at(journey.seed(), month);
             var choice = decide(state, month, previous, opportunity, familyGoal);
+            if (month >= interactiveFrom) {
+                if (choice.action() == MEET && (solo || month < nextMeeting)) {
+                    choice = new Decision(PRACTICE, 0, "按你的安排，这段时间继续独立尝试。");
+                }
+                if (month < nextOffer && (choice.action() == ACCEPT || choice.action() == DECLINE
+                        || choice.action() == TOGETHER)) {
+                    choice = new Decision(PRACTICE, 0, "这段时间先消化上次的经验，独自练习。");
+                }
+                var point = ChoicePoint.offer(month, choice, story.challenge());
+                if (point != null) {
+                    String answer = answers.get(month);
+                    if (answer == null && manual) {
+                        pending = point;
+                        break;
+                    }
+                    if (answer == null) answer = "AUTO";
+                    choice = point.resolve(answer, choice);
+                    resolved.put(month, answer);
+                    if (answer.equals("SOLO")) solo = true;
+                    if (point.kind().equals("MEET")) nextMeeting = month + 12;
+                    else nextOffer = month + 4;
+                }
+            }
             var next = apply(state, month, choice.action(), familyGoal);
             events.add(new Event(month, journey.start().plusMonths(month), choice.action(),
                     choice.action().title, choice.cause(), choice.reason(),
@@ -48,7 +84,9 @@ public final class LifeEngine {
             previous = choice.action();
             state = next;
         }
-        return new Timeline(List.copyOf(events), years * 12);
+        if (!resolved.entrySet().containsAll(answers.entrySet()))
+            throw new IllegalArgumentException("answer without a matching choice");
+        return new Timeline(List.copyOf(events), years * 12, pending, Map.copyOf(resolved));
     }
 
     Decision decide(LifeState s, int month, Action previous, Opportunity chance, boolean familyGoal) {
