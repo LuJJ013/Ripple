@@ -1,6 +1,7 @@
 package com.jjlu.whatif;
 
 import com.jjlu.whatif.simulation.Origin;
+import com.jjlu.whatif.simulation.LifeEngine;
 import com.jjlu.whatif.simulation.Simulation;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +26,14 @@ public class SimulationController {
         return run(input, false);
     }
 
-    private Simulation.Timeline run(Request input, boolean legacy) {
+    @PostMapping("/v3/replay")
+    public LifeEngine.Timeline dynamic(@RequestBody Request input) {
+        int years = validate(input);
+        var journey = new Simulation.Journey(input.origin(), input.start(), input.seed());
+        return new LifeEngine().replay(journey, input.through(), years);
+    }
+
+    private int validate(Request input) {
         int years = input.years() == null ? Simulation.DEFAULT_YEARS : input.years();
         if (years < 1 || years > Simulation.MAX_YEARS
                 || input.origin() == null || !input.origin().valid() || input.start() == null
@@ -33,6 +41,11 @@ public class SimulationController {
                 || input.seed() == null || input.through() < 1 || input.through() > years * 12) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
+        return years;
+    }
+
+    private Simulation.Timeline run(Request input, boolean legacy) {
+        int years = validate(input);
         var journey = new Simulation.Journey(input.origin(), input.start(), input.seed());
         return legacy ? engine.legacy(journey, input.through(), years)
                 : engine.replay(journey, input.through(), years);
