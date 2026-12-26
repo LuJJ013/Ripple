@@ -30,7 +30,8 @@ function pause(){
 async function load(through:number){
   if(pending.value) return
   const previous=props.save
-  const journey=previous.journey ?? newJourney(previous.date)
+  const journey=previous.journey ? {...previous.journey} : newJourney(previous.date)
+  if(!journey.through) journey.version=2
   pending.value=true
   error.value=''
   controller=new AbortController()
@@ -67,7 +68,8 @@ function changeDuration(event:EventTarget | null){
   const select=event as HTMLSelectElement
   const value=Number(select.value)
   const previous=props.save
-  const journey=previous.journey ?? newJourney(previous.date)
+  const journey=previous.journey ? {...previous.journey} : newJourney(previous.date)
+  if(!journey.through) journey.version=2
   const next={...previous, journey:{...journey,years:value}}
   try{
     writeSave(previous,next)

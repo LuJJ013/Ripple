@@ -19,6 +19,16 @@ enum Track {
             "你按其中一种日程试过了一周，发现最难坚持的部分和原先想的不一样。",
             List.of("你挑了一个上午，体验了一次限时练习。", "你打开几份招聘要求，试着独立完成里面的一项任务。",
                     "你算了算通勤和准备材料各要花多久。", "你把两条路各自要放弃的东西写在纸上。")),
+    LEARNING("你找了一道能检验自己水平的小题，先试了一次。", "你把最卡的一步写成问题，发给也在学的人。",
+            "对方发来另一种解法。你把两种做法并排写在纸上。",
+            "隔了一周重新试，你第一次没看提示就完成了整个练习。",
+            List.of("你把最难理解的部分拆成三小段。", "你试着给别人讲了一遍，才发现中间漏了一个步骤。",
+                    "你收起参考资料，从空白的一页开始复盘。", "你换了一个难度相近的练习，看看自己能不能举一反三。")),
+    CAREER("你找了几份感兴趣的工作说明，先记下和当前生活最不一样的一点。", "你约了一位做过这类工作的人聊聊。",
+            "对方发来一周的安排。你才发现，最花时间的工作没有写在岗位说明里。",
+            "你抽空做了一份小样，第一次看到自己在新方向上能交付什么。",
+            List.of("你把过去做过的事情重新整理，圈出能沿用的经验。", "你单独试了一项新工作里的日常任务。",
+                    "你给自己算了一笔时间账，把学习和原有安排放到同一张日历上。", "你重新翻看那些岗位，删去几个并不适合的方向。")),
     GENERAL("你把这件事拆成很小的一步，在日历上给它留了一个下午。", "你写信问一位老朋友，换作对方会从哪里开始。",
             "回信里只有一个问题。你读完，给原来的计划加上了一个期限。",
             "你第一次把设想完整地试了一遍，还留下一本写满细节的小册子。",
@@ -36,11 +46,23 @@ enum Track {
         this.practice = practice;
     }
 
-    static Track forOrigin(Origin origin) {
+    // 旧存档的匹配规则必须保持不变。
+    static Track legacy(Origin origin) {
         String focus = origin.wish() + origin.question() + origin.present();
         if (focus.matches("(?s).*(钢琴|弹琴|键盘乐器).*")) return MUSIC;
         if (focus.matches("(?s).*(开源|编程|软件项目|程序开发).*")) return PROJECT;
         if (focus.matches("(?s).*(考研|读研|读书|大学|大[一二三四]|毕业).*")) return STUDY;
+        return GENERAL;
+    }
+
+    static Track forOrigin(Origin origin) {
+        // 仅匹配当前目标。既往经历、职业和年龄都不代表将来的意愿。
+        String focus = origin.wish().isBlank() ? origin.question() : origin.wish();
+        if (focus.matches("(?s).*(不想|不再|放弃|讨厌|拒绝|不打算|不愿).*")) return GENERAL;
+        if (focus.matches("(?s).*(钢琴|弹琴|键盘乐器).*")) return MUSIC;
+        if (focus.matches("(?s).*(开源|编程|软件项目|程序开发).*")) return PROJECT;
+        if (focus.matches("(?s).*(转行|转岗|换工作|换个工作|换行业|重返职场|跳槽).*")) return CAREER;
+        if (focus.matches("(?s).*(学习|考试|高考|中考|考研|升学|选科|读研|读书|补习|备考|数学|英语).*")) return LEARNING;
         return GENERAL;
     }
 

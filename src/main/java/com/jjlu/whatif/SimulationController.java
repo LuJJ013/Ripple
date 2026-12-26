@@ -9,14 +9,23 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.YearMonth;
 
 @RestController
-@RequestMapping("/api/simulation/v1")
+@RequestMapping("/api/simulation")
 public class SimulationController {
     private final Simulation engine = new Simulation();
 
     public record Request(Origin origin, YearMonth start, Long seed, int through, Integer years) {}
 
-    @PostMapping("/replay")
+    @PostMapping("/v1/replay")
+    public Simulation.Timeline legacy(@RequestBody Request input) {
+        return run(input, true);
+    }
+
+    @PostMapping("/v2/replay")
     public Simulation.Timeline replay(@RequestBody Request input) {
+        return run(input, false);
+    }
+
+    private Simulation.Timeline run(Request input, boolean legacy) {
         int years = input.years() == null ? Simulation.DEFAULT_YEARS : input.years();
         if (years < 1 || years > Simulation.MAX_YEARS
                 || input.origin() == null || !input.origin().valid() || input.start() == null
@@ -24,6 +33,8 @@ public class SimulationController {
                 || input.seed() == null || input.through() < 1 || input.through() > years * 12) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return engine.replay(new Simulation.Journey(input.origin(), input.start(), input.seed()), input.through(), years);
+        var journey = new Simulation.Journey(input.origin(), input.start(), input.seed());
+        return legacy ? engine.legacy(journey, input.through(), years)
+                : engine.replay(journey, input.through(), years);
     }
 }

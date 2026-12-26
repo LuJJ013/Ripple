@@ -20,8 +20,8 @@ const origin=ref<Origin>({...saved.value?.origin || empty()})
 const error=ref(readError), busy=ref(false), ai=ref(false)
 const date=computed(()=>saved.value?.date ?? '')
 const today=()=>new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'})
-const placeholder='我今年 21 岁，读大三。最近在做一个开源项目，毕业后是继续读书，还是去外地工作？'
-const examples=[placeholder,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我刚退休，想重新学会小时候喜欢的钢琴。']
+const placeholder='我最近很想重新学钢琴，平时喜欢自己摸索，想知道能坚持多久。'
+const examples=[placeholder,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我读高中，想学编程，喜欢和人讨论。','我毕业二十年了，想转行。','我刚退休，想重新学会小时候喜欢的钢琴。']
 let example=0
 function go(next:typeof stage.value){ error.value=''; stage.value=next }
 function restore(){
