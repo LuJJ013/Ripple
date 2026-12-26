@@ -1,0 +1,39 @@
+export type Origin = {age:string; present:string; wish:string; question:string}
+export type Journey = {version:1; start:string; seed:number; through:number}
+export type Save = {text:string; origin:Origin; date:string; journey?:Journey}
+const key='whatif:origin:v1'
+
+export const empty=():Origin=>({age:'',present:'',wish:'',question:''})
+
+export function newJourney(date:string):Journey {
+  const parts=date.match(/^(\d{4})[年/-](\d{1,2})/)
+  const now=new Date()
+  const year=parts?.[1] ?? now.getFullYear()
+  const month=parts?.[2] ?? String(now.getMonth()+1)
+  return {version:1,start:year+'-'+month.padStart(2,'0'),
+    seed:crypto.getRandomValues(new Uint32Array(1))[0],through:0}
+}
+
+export function readSave(): Save | undefined {
+  const raw=localStorage.getItem(key)
+  if (!raw) return
+  const data=JSON.parse(raw)
+  const run=data?.journey
+  if (typeof data?.text!=='string' || typeof data.date!=='string' ||
+      !Object.keys(empty()).every(k=>typeof data.origin?.[k]==='string') ||
+      (run!==undefined && (run?.version!==1 || !Number.isInteger(run.seed) ||
+        !Number.isInteger(run.through) || run.through<0 || run.through>12 ||
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(run.start)))) {
+    throw new Error('无法识别档案版本')
+  }
+  return data
+}
+
+export function writeSave(previous:Save|undefined, next?:Save){
+  const current=readSave()
+  if(JSON.stringify(current)!==JSON.stringify(previous)){
+    throw new Error('另一个标签页已经更新了档案，请刷新页面。')
+  }
+  if(next) localStorage.setItem(key,JSON.stringify(next))
+  else localStorage.removeItem(key)
+}

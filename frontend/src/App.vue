@@ -1,30 +1,25 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowLeft, ArrowRight, Feather, LockKeyhole, PencilLine, Sparkles, Trash2 } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, Feather, LockKeyhole, Sparkles } from '@lucide/vue'
 
-type Origin = {age:string; present:string; wish:string; question:string}
-type Save = {text:string; origin:Origin; date:string}
+import Timeline from './Timeline.vue'
+import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
+
 const fields = [
   ['age','年龄','可以留空'],
   ['present','现在的我','最近在过怎样的生活？'],
   ['wish','在意的事','有什么一直想做的事？'],
   ['question','心里的问号','最近在犹豫什么？']
 ] as const
-const key='whatif:origin:v1'
-const empty=():Origin=>({age:'',present:'',wish:'',question:''})
-function readSave(): Save | undefined {
-  try {
-    const data=JSON.parse(localStorage.getItem(key) || 'null')
-    if (typeof data?.text==='string' && typeof data.date==='string' &&
-        fields.every(([k])=>typeof data.origin?.[k]==='string')) return data
-  } catch { /* 无法读取的档案不会自动覆盖。 */ }
-}
-const saved=ref(readSave())
+const saved=ref<Save>()
+let readError=''
+try{saved.value=readSave()} catch{readError='无法读取档案，原有记录未被覆盖。'}
 const stage=ref<'write'|'edit'|'story'>(saved.value?'story':'write')
 const text=ref(saved.value?.text || '')
 const origin=ref<Origin>({...saved.value?.origin || empty()})
-const error=ref(''), busy=ref(false), ai=ref(false)
-const date=computed(()=>saved.value?.date || new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'}))
+const error=ref(readError), busy=ref(false), ai=ref(false)
+const date=computed(()=>saved.value?.date ?? '')
+const today=()=>new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'})
 const placeholder='我今年 21 岁，读大三。最近在做一个开源项目，毕业后是继续读书，还是去外地工作？'
 const examples=[placeholder,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我刚退休，想重新学会小时候喜欢的钢琴。']
 let example=0
@@ -52,20 +47,26 @@ function save(){
   if(profile.age && (!/^\d{1,3}$/.test(profile.age) || Number(profile.age)>125)){
     error.value='年龄请填 0 到 125 的整数，或者留空。';return
   }
-  const data={text:text.value.trim(),origin:profile,date:date.value}
-  try{localStorage.setItem(key,JSON.stringify(data))}
-  catch{error.value='浏览器不允许保存，请检查本地存储权限。';return}
+  const before=saved.value
+  const changed=before && fields.some(([k])=>before.origin[k]!==profile[k])
+  if(changed && before.journey?.through && !confirm('修改起点会重置这次推演，确定继续吗？')) return
+  const day=before?.date ?? today()
+  const journey=(!changed && before?.journey) || newJourney(day)
+  const data={text:text.value.trim(),origin:profile,date:day,journey}
+  try{writeSave(before,data)}
+  catch(e){error.value=(e as Error).message;return}
   saved.value=data; restore()
 }
 function erase(){
   if(!confirm('确定要删除此浏览器里的起点档案吗？')) return
-  localStorage.removeItem(key); saved.value=undefined; text.value=''; ai.value=false; origin.value=empty(); go('write')
+  try{writeSave(saved.value)}catch(e){error.value=(e as Error).message;return}
+  saved.value=undefined; text.value=''; ai.value=false; origin.value=empty(); go('write')
 }
 </script>
 
 <template>
   <main>
-    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>序章 &nbsp; / &nbsp; 此刻</span></header>
+    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='story' && saved?.journey?.through ? '第一年' : '序章 · 此刻'}}</span></header>
     <section v-if="stage==='write'">
       <div class="kicker">PROLOGUE &nbsp; 00</div>
       <h1>如果，换一条路呢？</h1>
@@ -105,16 +106,18 @@ function erase(){
         </div>
       </form>
     </section>
-    <section v-else>
-      <div class="kicker">DAY 00 &nbsp; / &nbsp; {{date}}</div>
-      <h1>故事从这里开始。</h1>
+    <section v-else-if="saved">
+      <div class="kicker">起点 &nbsp; / &nbsp; {{date}}</div>
+      <h1>{{saved.journey?.through ? '第一年' : '故事从这里开始。'}}</h1>
+      <details :open="!saved.journey?.through">
+      <summary>起点档案</summary>
       <div class="sheet story">
         <template v-for="[k,title] in fields" :key="k">
           <div v-if="origin[k]"><label>{{title}}</label><p>{{origin[k]}}{{k==='age'?' 岁':''}}</p></div>
         </template>
       </div>
-      <p class="note">起点已保存。序章到这里结束，时间还没有往前走。</p>
-      <div class="actions"><button @click="go('edit')"><PencilLine/>修改起点</button><button @click="erase"><Trash2/>删除档案</button></div>
+      </details>
+      <Timeline :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase"/>
     </section>
     <p v-if="error" class="error" role="alert">{{error}}</p>
     <footer><LockKeyhole/>档案仅保存在此浏览器 · 无需注册</footer>
