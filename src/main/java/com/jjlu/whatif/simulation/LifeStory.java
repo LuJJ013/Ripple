@@ -31,7 +31,9 @@ final class LifeStory {
         if (conditions != null) {
             if (action == LifeEngine.Action.BEGIN)
                 return "你写下「" + before.goal() + "」。按每周可用 " + conditions.weeklyHours()
-                        + " 小时的安排，先从一件能在一小时内做完的事开始。";
+                        + " 小时的安排，" + conditions.firstStep() + "。";
+            if (month == 2 && conditions.job() && action == LifeEngine.Action.PRACTICE)
+                return "你抽出一段时间，" + conditions.jobStep() + "。";
             if (action == LifeEngine.Action.MEET)
                 return "在一场关于" + subject + "的公开交流活动中，你和另一位参与者聊了起来。散场时，你们决定保持联系。";
             if (action == LifeEngine.Action.REST && before.energy() >= 2)

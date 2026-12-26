@@ -10,6 +10,11 @@ public record ChoicePoint(int month, String kind, String prompt, List<Option> op
                              Conditions conditions, int nextOffer) {
         var action = decision.action();
         if (conditions != null) {
+            if (month == 2 && conditions.job()) {
+                return new ChoicePoint(month, "JOB", "接下来，你打算把时间花在哪里？",
+                        List.of(new Option("PREPARE", conditions.jobStep()),
+                                new Option("WAIT", "先维持现有安排，给自己留出休息时间")));
+            }
             boolean blocked = conditions.limited() && (action == ACCEPT || action == DECLINE);
             boolean solo = !conditions.allowContacts() && action == MEET;
             if (month >= nextOffer && (blocked || (month == 2 && (solo || action == PRACTICE)))) {
@@ -54,6 +59,8 @@ public record ChoicePoint(int month, String kind, String prompt, List<Option> op
         if (options.stream().noneMatch(option -> option.id().equals(answer)))
             throw new IllegalArgumentException("unavailable choice");
         return switch (answer) {
+            case "PREPARE" -> new LifeEngine.Decision(PRACTICE, 1, "你选择用可用时间核对下一步，没有预设录用结果。");
+            case "WAIT" -> new LifeEngine.Decision(REST, 1, "你决定暂缓这一步，保留调整的余地。");
             case "PRACTICE" -> new LifeEngine.Decision(PRACTICE, 0, "你选择用一小时试一次，没有新增开支。");
             case "REST" -> new LifeEngine.Decision(REST, 0, "你把这段空闲时间留给了自己，计划没有继续推进。");
             case "MEET" -> new LifeEngine.Decision(MEET, 0, "你选择参加模拟交流活动，在这里认识了这位虚构同伴。");

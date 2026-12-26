@@ -54,12 +54,18 @@ public final class LifeEngine {
         var events = new ArrayList<Event>();
         var state = LifeState.initial(journey.origin());
         boolean familyGoal = state.priority() == CONNECTION;
+        if (interactiveFrom == 1) state = state.personalize(conditions);
         var story = new LifeStory(journey.origin());
         Action previous = null;
         for (int month = 1; month <= through; month++) {
             var opportunity = Opportunity.at(journey.seed(), month);
             var choice = decide(state, month, previous, opportunity, familyGoal);
             if (month >= interactiveFrom) {
+                if (conditions != null && conditions.preference() == Conditions.Preference.BALANCE
+                        && state.energy() == 2 && (choice.action() == PRACTICE || choice.action() == ACCEPT
+                        || choice.action() == DECLINE || choice.action() == TOGETHER || choice.action() == MEET)) {
+                    choice = new Decision(REST, month - 1, "你希望保留休息时间，这个月提前收一收。");
+                }
                 if (conditions != null && choice.action() == MEET && opportunity.encounter() >= state.openness()) {
                     choice = new Decision(PRACTICE, 0, "这段时间没有合适的交流机会，继续自己的安排。");
                 }
@@ -72,6 +78,11 @@ public final class LifeEngine {
                 }
                 var point = ChoicePoint.offer(month, choice, story.challenge(), conditions, nextOffer);
                 if (conditions != null) choice = conditions.constrain(choice);
+                if (point != null && point.kind().equals("JOB")) {
+                    choice = conditions.preference() == Conditions.Preference.BALANCE
+                            ? new Decision(REST, 1, "你更重视生活平衡，决定暂缓。")
+                            : new Decision(PRACTICE, 1, "先核实已有信息，再决定是否改变现状。");
+                }
                 if (point != null) {
                     String answer = answers.get(month);
                     if (answer == null && manual) {
