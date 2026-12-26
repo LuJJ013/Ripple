@@ -1,11 +1,17 @@
 spring:
+  config:
+    import: optional:file:./local-secrets.yml
   datasource:
-    url: jdbc:mysql://localhost:3306/ai_assistant?useSSL=false&serverTimezone=Asia/Shanghai
+    url: ${DB_URL:jdbc:mysql://localhost:3306/ai_assistant?useSSL=false&serverTimezone=Asia/Shanghai}
     username: root
-    password: 051018
+    password: ""
     driver-class-name: com.mysql.cj.jdbc.Driver
+
 ai:
   deepseek:
-    api-key: sk-84139e6e6366476ead037cf725ce1d9d
+    api-key: ""
     base-url: https://api.deepseek.com
-    model: deepseek-chat
+    model: deepseek-flash
+    timeout: 60s
+security:
+  jwt-secret: ""

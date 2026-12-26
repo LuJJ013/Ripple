@@ -29,8 +29,7 @@ public class WebConfig
 
                 .excludePathPatterns(
                         "/user/login",
-                        "/user/register",
-                        "/jwt/test"
+                        "/user/register"
                 );
     }
 }

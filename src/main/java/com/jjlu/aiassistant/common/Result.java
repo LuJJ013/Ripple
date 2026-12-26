@@ -44,13 +44,12 @@ public class Result<T> {
 
         return result;
     }
-    public static <T> Result<T> error(
-            String message){
+    public static <T> Result<T> error(int code, String message){
 
         Result<T> result =
                 new Result<>();
 
-        result.setCode(500);
+        result.setCode(code);
 
         result.setMessage(message);
 
