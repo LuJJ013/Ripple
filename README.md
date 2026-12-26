@@ -19,8 +19,10 @@ security:
 3. 在环境变量 DEEPSEEK_API_KEY 中提供密钥，或将单行密钥保存到仓库上一级的 DSAPI.txt。Windows 下从项目根目录运行以下命令。
 
 ```powershell
-.\start.ps1
+.\start.cmd
 ```
+
+此命令可直接在 PowerShell 中运行，无需更改脚本执行策略。看到 Started AiAssistantApplication 后保持窗口打开，按 Ctrl+C 停止服务。
 
 脚本优先使用环境变量。IDE 直接启动时请把工作目录设为项目根目录并配置 DEEPSEEK_API_KEY。默认模型为 deepseek-flash，可通过 DEEPSEEK_MODEL 更改。默认数据库地址可用 DB_URL 覆盖。请勿提交本地凭据。
 
