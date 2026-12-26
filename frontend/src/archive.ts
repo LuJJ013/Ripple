@@ -1,7 +1,7 @@
 export type Origin = {age:string; present:string; wish:string; question:string}
 export const defaultYears=5
 export const maxYears=10
-export type Journey = {version:1|2; years?:number; start:string; seed:number; through:number}
+export type Journey = {version:1|2|3; years?:number; start:string; seed:number; through:number}
 export type Save = {text:string; origin:Origin; date:string; journey?:Journey}
 const key='whatif:origin:v1'
 
@@ -12,7 +12,7 @@ export function newJourney(date:string):Journey {
   const now=new Date()
   const year=parts?.[1] ?? now.getFullYear()
   const month=parts?.[2] ?? String(now.getMonth()+1)
-  return {version:2,start:year+'-'+month.padStart(2,'0'),
+  return {version:3,start:year+'-'+month.padStart(2,'0'),
     seed:crypto.getRandomValues(new Uint32Array(1))[0],through:0}
 }
 
@@ -28,7 +28,7 @@ export function readSave(): Save | undefined {
   const run=data?.journey
   if (typeof data?.text!=='string' || typeof data.date!=='string' ||
       !Object.keys(empty()).every(k=>typeof data.origin?.[k]==='string') ||
-      (run!==undefined && (![1,2].includes(run?.version) || !Number.isInteger(run.seed) ||
+      (run!==undefined && (![1,2,3].includes(run?.version) || !Number.isInteger(run.seed) ||
         !Number.isInteger(run.through) || run.through<0 || run.through>duration(run)*12 ||
         (run.years!==undefined && (!Number.isInteger(run.years) || run.years<1 || run.years>maxYears)) ||
         !/^\d{4}-(0[1-9]|1[0-2])$/.test(run.start)))) {

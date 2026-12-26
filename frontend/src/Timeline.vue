@@ -2,13 +2,13 @@
 import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {duration,maxYears,newJourney,writeSave,type Save} from './archive'
 
-type Event = {
-  month:number; date:string; text:string; action:string; causeMonth:number
-  after:{energy:number;progress:number;waitingForReply:boolean}
-}
+import CharacterLog from './CharacterLog.vue'
+import {isLifeEvent,type MonthEvent} from './life'
+
 const props=defineProps<{save:Save}>()
 const emit=defineEmits<{update:[data:Save], edit:[], erase:[]}>()
-const events=ref<Event[]>([])
+const events=ref<MonthEvent[]>([])
+const lifeEvents=computed(()=>events.value.filter(isLifeEvent))
 const current=computed(()=>events.value.at(-1))
 const run=computed(()=>props.save.journey)
 const month=computed(()=>run.value?.through ?? 0)
@@ -31,7 +31,7 @@ async function load(through:number){
   if(pending.value) return
   const previous=props.save
   const journey=previous.journey ? {...previous.journey} : newJourney(previous.date)
-  if(!journey.through) journey.version=2
+  if(!journey.through) journey.version=3
   pending.value=true
   error.value=''
   controller=new AbortController()
@@ -44,6 +44,8 @@ async function load(through:number){
     if(!res.ok) throw new Error('推演请求失败，请检查起点后重试。')
     const data=await res.json()
     if(signal.aborted) return
+    if(journey.version===3 && !data.events?.every(isLifeEvent))
+      throw new Error('人物状态不完整，已暂停。')
     if(data.horizon!==horizon.value || data.events?.length!==through || data.events.at(-1)?.month!==through)
       throw new Error('时间线不完整，已暂停。')
     if(through!==journey.through){
@@ -69,7 +71,7 @@ function changeDuration(event:EventTarget | null){
   const value=Number(select.value)
   const previous=props.save
   const journey=previous.journey ? {...previous.journey} : newJourney(previous.date)
-  if(!journey.through) journey.version=2
+  if(!journey.through) journey.version=3
   const next={...previous, journey:{...journey,years:value}}
   try{
     writeSave(previous,next)
@@ -111,7 +113,9 @@ onUnmounted(()=>{
     <span>{{month}} / {{horizon}} 个月</span>
     <span v-if="age!==null">约 {{age}} 岁</span>
   </label>
-  <div v-if="current" class="sheet story" aria-live="polite">
+  <CharacterLog v-if="lifeEvents.length" :events="lifeEvents" @pause="pause"/>
+  <p v-if="month && run?.version!==3" class="note">这份旧档沿用原版规则。新起点会使用动态人物推演。</p>
+  <div v-if="current && !lifeEvents.length" class="sheet story" aria-live="polite">
     <div><label>{{current.date}} · 第 {{current.month}} 个月</label>
       <p>{{current.text}}</p>
       <small v-if="current.causeMonth">接续第 {{current.causeMonth}} 个月的经历</small>
@@ -133,6 +137,7 @@ onUnmounted(()=>{
     <div class="sheet story">
       <div v-for="e in events.slice(0,-1)" :key="e.month">
         <label>{{e.date}} · 第 {{e.month}} 个月</label><p>{{e.text}}</p>
+        <small v-if="isLifeEvent(e)">{{e.reason}}</small>
       </div>
     </div>
   </details>

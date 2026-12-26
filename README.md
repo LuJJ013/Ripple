@@ -18,9 +18,15 @@
 
 旧版起点会自动补上随机种子和起始月份。旧版已开始的推演保留 1 年设置。修改已开始推演的人物字段会要求确认重置。当前只保存一条时间线，尚未实现自由干预、平行世界与跨时间线对话。
 
-新推演优先读取「在意的事」，为空时才看「心里的问号」。目前有开源项目、钢琴练习、学习、工作转换及通用场景。没有明确目标时使用通用场景。年龄可以不填，身份和年龄不会自动决定剧情或时长。
+### 经历会改变下一步
 
-规则会识别少量明确的偏好，例如「喜欢自己摸索」「喜欢和人讨论」。人物的精力、进度、收到过的回复和最近的延误会影响下一步行动。事件文案仍来自本地模板，长时间推演会重复。规则仅用于虚构体验，没有使用社会统计数据。
+一次挑战需要精力和 2 点模拟预算。下个月的结果由熟练度、同伴支持和当月难度共同决定。刚经历挫折时，人物更可能婉拒下一次邀请。到了年末，人物会回顾最近的经历，重新安排下一阶段的目标。
+
+- 当月文字下方显示行动理由和状态变化。点击关联月份即可追溯触发事件，再点「回到当前月份」继续。
+- 展开「人物状态与记忆」可查看模拟预算、精力、熟练度、尝试意愿、交流意愿、同伴信任和重要经历。回看时显示当时的状态。
+- 新起点自动使用 v3。已开始的 v1、v2 档案沿用原有规则。修改旧档的起点并确认重置会丢失原有进度，请先决定是否要保留它。
+
+新推演从自述中匹配少量表达，例如「喜欢自己摸索」「喜欢和人讨论」「想陪伴家人」。在意的事与疑问用于匹配挑战类型。年龄只用于显示。人物数值为虚构的游戏单位，未做现实统计校准。关系目前限于一位抽象同伴和家庭时间，预算不模拟真实收支。叙事仍使用本地模板，长时间推演会遇到重复文字。
 
 ## 在本机运行
 
@@ -53,7 +59,7 @@ sh mvnw spring-boot:run
 
 - [起点整理](src/main/java/com/jjlu/whatif/OriginController.java) 接收 POST /api/origin，支持本地规则和可选的 DeepSeek JSON 提取。
 - [序章页面](frontend/src/App.vue) 使用 Vue 3 与 TypeScript 管理自述、编辑和档案三个状态。
-- [推演核心](src/main/java/com/jjlu/whatif/simulation/Simulation.java) 使用纯 Java 处理每月状态变化，[场景文本](src/main/java/com/jjlu/whatif/simulation/Track.java) 单独维护。
+- [推演核心](src/main/java/com/jjlu/whatif/simulation/LifeEngine.java) 使用纯 Java 处理每月状态变化，[人物快照](src/main/java/com/jjlu/whatif/simulation/LifeState.java) 和[叙事](src/main/java/com/jjlu/whatif/simulation/LifeStory.java) 分开维护。
 - [时间线组件](frontend/src/Timeline.vue) 负责播放、暂停和历史回看，[档案模块](frontend/src/archive.ts) 处理本地存储与版本检查。
 - [推演接口与存档约定](docs/simulation.md) 介绍如何重现某个月份、扩展场景和验证规则。
-- [自动化测试](src/test/java/com/jjlu/whatif/OriginTests.java) 可通过 `.\mvnw.cmd test` 运行，无需模型密钥。
+- [自动化测试](src/test/java/com/jjlu/whatif) 可通过 `.\mvnw.cmd test` 运行，无需模型密钥。
