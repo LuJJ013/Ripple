@@ -1,5 +1,7 @@
 package com.jjlu.whatif;
 
+import com.jjlu.whatif.simulation.Origin;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -25,7 +27,7 @@ class OriginTests {
     }
 
     @Test void leavesUnknownsBlank() {
-        assertEquals(new OriginController.Origin("", "我妹妹今年18岁", "", ""),
+        assertEquals(new Origin("", "我妹妹今年18岁", "", ""),
                 OriginController.local("我妹妹今年18岁"));
     }
 

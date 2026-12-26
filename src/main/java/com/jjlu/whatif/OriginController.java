@@ -1,5 +1,7 @@
 package com.jjlu.whatif;
 
+import com.jjlu.whatif.simulation.Origin;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -35,7 +37,6 @@ public class OriginController {
     }
 
     public record Request(String text, boolean ai) {}
-    public record Origin(String age, String present, String wish, String question) {}
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public Origin extract(@RequestBody Request request) {
