@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
-import {duration,maxYears,newJourney,writeSave,type Save} from './archive'
+import {duration,maxYears,newJourney,writeSave,type Save,type Conditions} from './archive'
 
 import CharacterLog from './CharacterLog.vue'
 import {isLifeEvent,type MonthEvent} from './life'
@@ -22,6 +22,8 @@ const done=computed(()=>month.value>=horizon.value)
 type Prompt = {month:number; kind:string; prompt:string; options:{id:string;label:string}[]}
 const prompt=ref<Prompt>()
 const interactive=computed(()=>!month.value || run.value?.version===3)
+const conditions=ref<Conditions>(run.value?.conditions ?? {weeklyHours:4,allowCosts:false,allowContacts:false})
+const setup=computed(()=>interactive.value && !run.value?.interactiveFrom)
 const automatic=ref(run.value?.automatic ?? false)
 const speeds=[1,2,5,10]
 const speed=ref(2)
@@ -57,10 +59,11 @@ async function load(through:number,answer?:string){
     // 已经结算的旧月份仍用原规则，从下一月加入选择。
     const from=journey.interactiveFrom ?? journey.through+1
     const useChoices=journey.version===3 && through>=from
+    if(useChoices && !journey.interactiveFrom) journey.conditions={...conditions.value}
     const answers={...journey.answers}
     if(answer && prompt.value) answers[prompt.value.month]=answer
     const payload=useChoices
-      ? {journey:request,interactiveFrom:from,manual:!automatic.value,answers}
+      ? {journey:request,interactiveFrom:from,manual:!automatic.value,answers,conditions:journey.conditions}
       : request
     const res=await fetch('/api/simulation/v'+journey.version+(useChoices?'/play':'/replay'),{
       method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
@@ -163,7 +166,22 @@ onUnmounted(()=>{
       </select>
     </label>
   </div>
-  <p v-if="interactive" class="note">关系和邀约来自虚构情境，不代表你的真实社交圈。</p>
+  <fieldset v-if="setup && !done" :disabled="pending || playing">
+    <legend>接下来的生活条件</legend>
+    <p>以下是情景假设，开始后固定。本版把每周 4 小时和允许额外开支设为接下大型挑战的条件。</p>
+    <label>每周可投入
+      <select v-model.number="conditions.weeklyHours" aria-label="每周可投入">
+        <option v-for="h in [1,2,4,8,12,20,40]" :key="h" :value="h">{{h}} 小时</option>
+      </select>
+    </label>
+    <label><input type="checkbox" v-model="conditions.allowCosts">允许额外开支（模拟预算）</label>
+    <label><input type="checkbox" v-model="conditions.allowContacts">允许遇见新的虚构同伴</label>
+  </fieldset>
+  <p v-else-if="run?.conditions" class="note">
+    推演假设 · 每周 {{run.conditions.weeklyHours}} 小时 · {{run.conditions.allowCosts?'允许额外开支':'不额外花钱'}} ·
+    {{run.conditions.allowContacts?'可能遇见虚构同伴':'不新增同伴'}}
+  </p>
+  <p v-if="interactive" class="note">以下是虚构的可能经历，不代表你的真实关系或未来结果。</p>
   <div v-if="prompt" ref="choiceBox" class="sheet decision" tabindex="-1" role="group" aria-label="等待选择">
     <label>第 {{prompt.month}} 个月 · 虚构情境 · 已暂停</label>
     <p>{{prompt.prompt}}</p>
@@ -206,6 +224,9 @@ onUnmounted(()=>{
 </template>
 
 <style scoped>
+fieldset{border:1px solid var(--line);border-radius:14px;margin:14px 0;padding:10px 16px}
+fieldset p{font-size:13px;margin:0 0 8px;color:var(--muted)}
+fieldset label{margin:8px 0;display:flex;gap:10px;align-items:center}
 .decision{margin-top:12px;outline-color:var(--gold)}
 .decision button{padding:10px 0;text-align:left;width:100%;border-top:1px solid var(--line)}
 .decision button:last-child{color:var(--muted)}

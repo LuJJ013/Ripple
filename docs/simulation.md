@@ -1,5 +1,23 @@
 # 多年推演的运行方式
 
+## 可交互推演
+
+前端在新档中使用 `POST /api/simulation/v3/play`。原 replay 接口用于重放未启用选择的旧进度。示例请求如下。
+
+```json
+{
+  "journey":{"origin":{"age":"","present":"","wish":"学钢琴","question":""},"start":"2026-12","seed":42,"years":5,"through":12},
+  "interactiveFrom":1,
+  "conditions":{"weeklyHours":1,"allowCosts":false,"allowContacts":false},
+  "manual":true,
+  "answers":{}
+}
+```
+
+服务只结算到下一个未回答的选择前，返回 pending、历史事件和已解决的 answers。用 pending.month 作为键，选项 id 作为值，如 `{"2":"REST"}`。未回答不扣资源、不添加关系。AUTO 代表只托管该次，manual 为 false 时自动记录全部遇到的选择。不可用的选项会返回 HTTP 400。
+
+旧 v3 在启用选择之前的月份不会重新选择。首次启用时，interactiveFrom 设为已完成月份加一。调整时长和播放速度不改变历史。场景约束只影响新事件，旧档中已有的关系不会被抹去。
+
 ## 一次推进
 
 页面向本机服务发送 `POST /api/simulation/v3/replay`，请求体使用 JSON。下面的输入表示从 2026 年 12 月出发，查看到第 2 个月为止的经历。

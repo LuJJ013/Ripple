@@ -2,6 +2,7 @@ package com.jjlu.whatif;
 
 import com.jjlu.whatif.simulation.Origin;
 import com.jjlu.whatif.simulation.LifeEngine;
+import com.jjlu.whatif.simulation.Conditions;
 import com.jjlu.whatif.simulation.Simulation;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -34,7 +35,7 @@ public class SimulationController {
         return new LifeEngine().replay(journey, input.through(), years);
     }
 
-    public record PlayRequest(Request journey, int interactiveFrom, boolean manual, Map<Integer,String> answers) {}
+    public record PlayRequest(Request journey, int interactiveFrom, boolean manual, Map<Integer,String> answers, Conditions conditions) {}
 
     @PostMapping("/v3/play")
     public LifeEngine.Timeline play(@RequestBody PlayRequest request) {
@@ -45,7 +46,7 @@ public class SimulationController {
         var journey = new Simulation.Journey(input.origin(), input.start(), input.seed());
         try {
             return new LifeEngine().play(journey, input.through(), years, request.interactiveFrom(),
-                    request.manual(), request.answers());
+                    request.manual(), request.answers(), request.conditions());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }

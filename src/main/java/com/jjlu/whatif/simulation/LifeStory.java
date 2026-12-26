@@ -26,8 +26,19 @@ final class LifeStory {
 
     String challenge() { return challenge; }
 
-    String tell(LifeEngine.Action action, LifeState before, LifeState after, int month) {
+    String tell(LifeEngine.Action action, LifeState before, LifeState after, int month, Conditions conditions) {
         int count = counts.merge(action, 1, Integer::sum);
+        if (conditions != null) {
+            if (action == LifeEngine.Action.BEGIN)
+                return "你写下「" + before.goal() + "」。按每周可用 " + conditions.weeklyHours()
+                        + " 小时的安排，先从一件能在一小时内做完的事开始。";
+            if (action == LifeEngine.Action.MEET)
+                return "在一场关于" + subject + "的公开交流活动中，你和另一位参与者聊了起来。散场时，你们决定保持联系。";
+            if (action == LifeEngine.Action.REST && before.energy() >= 2)
+                return "你没有往日程里再塞一件事，给自己留了一段不用赶进度的时间。";
+            if (action == LifeEngine.Action.DECLINE)
+                return "你评估了这次机会：" + challenge + "。最后决定暂时不接，把时间留给自己。";
+        }
         return switch (action) {
             case BEGIN -> "你写下「" + before.goal() + "」。给未来的第一件事很小，先腾出一个下午，看看自己愿意从哪里开始。";
             case PRACTICE -> switch (count % 4) {

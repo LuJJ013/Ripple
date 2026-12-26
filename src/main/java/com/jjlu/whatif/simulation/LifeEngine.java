@@ -37,6 +37,11 @@ public final class LifeEngine {
 
     public Timeline play(Simulation.Journey journey, int through, int years, int interactiveFrom,
                          boolean manual, Map<Integer,String> answers) {
+        return play(journey, through, years, interactiveFrom, manual, answers, null);
+    }
+
+    public Timeline play(Simulation.Journey journey, int through, int years, int interactiveFrom,
+                         boolean manual, Map<Integer,String> answers, Conditions conditions) {
         if (interactiveFrom < 1 || interactiveFrom > through + 1 || answers.size() > through)
             throw new IllegalArgumentException("invalid choice window");
         var resolved = new LinkedHashMap<Integer,String>();
@@ -55,6 +60,9 @@ public final class LifeEngine {
             var opportunity = Opportunity.at(journey.seed(), month);
             var choice = decide(state, month, previous, opportunity, familyGoal);
             if (month >= interactiveFrom) {
+                if (conditions != null && choice.action() == MEET && opportunity.encounter() >= state.openness()) {
+                    choice = new Decision(PRACTICE, 0, "这段时间没有合适的交流机会，继续自己的安排。");
+                }
                 if (choice.action() == MEET && (solo || month < nextMeeting)) {
                     choice = new Decision(PRACTICE, 0, "按你的安排，这段时间继续独立尝试。");
                 }
@@ -62,7 +70,8 @@ public final class LifeEngine {
                         || choice.action() == TOGETHER)) {
                     choice = new Decision(PRACTICE, 0, "这段时间先消化上次的经验，独自练习。");
                 }
-                var point = ChoicePoint.offer(month, choice, story.challenge());
+                var point = ChoicePoint.offer(month, choice, story.challenge(), conditions, nextOffer);
+                if (conditions != null) choice = conditions.constrain(choice);
                 if (point != null) {
                     String answer = answers.get(month);
                     if (answer == null && manual) {
@@ -80,7 +89,7 @@ public final class LifeEngine {
             var next = apply(state, month, choice.action(), familyGoal);
             events.add(new Event(month, journey.start().plusMonths(month), choice.action(),
                     choice.action().title, choice.cause(), choice.reason(),
-                    story.tell(choice.action(), state, next, month), next));
+                    story.tell(choice.action(), state, next, month, month >= interactiveFrom ? conditions : null), next));
             previous = choice.action();
             state = next;
         }

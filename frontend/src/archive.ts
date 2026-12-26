@@ -1,8 +1,9 @@
 export type Origin = {age:string; present:string; wish:string; question:string}
 export const defaultYears=5
 export const maxYears=10
+export type Conditions = {weeklyHours:number;allowCosts:boolean;allowContacts:boolean}
 export type Journey = {version:1|2|3; years?:number; start:string; seed:number; through:number
-  interactiveFrom?:number; answers?:Record<number,string>; awaiting?:boolean; automatic?:boolean
+  conditions?:Conditions; interactiveFrom?:number; answers?:Record<number,string>; awaiting?:boolean; automatic?:boolean
 }
 export type Save = {text:string; origin:Origin; date:string; journey?:Journey}
 const key='whatif:origin:v1'

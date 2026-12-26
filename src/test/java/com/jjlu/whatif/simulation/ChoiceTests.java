@@ -48,4 +48,30 @@ class ChoiceTests {
         var next = engine.play(j,60,5,13,true,Map.of());
         assertEquals(old.events(),next.events().subList(0,12));
     }
+
+    @Test void constraintsExcludeUnwantedCostsAndPeople() {
+        for (int seed=0;seed<50;seed++) {
+            var run=new Simulation.Journey(j.origin(),j.start(),seed);
+            for (var c : new Conditions[]{new Conditions(1,true,false),new Conditions(8,false,false)}) {
+                var result=engine.play(run,120,10,1,false,Map.of(),c);
+                for (var event: result.events()) {
+                    assertEquals(0,event.after().trust());
+                    assertEquals(5,event.after().budget());
+                    assertNotEquals(ACCEPT,event.action());
+                }
+                var prompt=engine.play(run,12,1,1,true,Map.of(),c).pending();
+                assertEquals("TIME",prompt.kind());
+                assertEquals(2,prompt.month());
+                assertThrows(IllegalArgumentException.class,()->engine.play(run,2,1,1,true,Map.of(2,"MEET"),c));
+            }
+        }
+    }
+
+    @Test void sameSeedDifferentTimeCommitment() {
+        var one=engine.play(j,12,1,1,false,Map.of(),new Conditions(1,true,false));
+        var four=engine.play(j,12,1,1,false,Map.of(),new Conditions(4,true,false));
+        assertFalse(one.events().stream().anyMatch(e->e.action()==ACCEPT));
+        assertTrue(four.events().stream().anyMatch(e->e.action()==ACCEPT));
+        assertThrows(IllegalArgumentException.class,()->new Conditions(0,true,false));
+    }
 }
