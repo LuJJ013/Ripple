@@ -25,7 +25,7 @@ public class WebConfig
         registry.addInterceptor(
                         jwtInterceptor)
 
-                .addPathPatterns("/**")
+                .addPathPatterns("/user/**", "/chat/**")
 
                 .excludePathPatterns(
                         "/user/login",

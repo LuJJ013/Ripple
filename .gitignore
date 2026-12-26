@@ -34,3 +34,5 @@ build/
 # AI API Key配置
 src/main/resources/application-local.yml
 /local-secrets.yml
+frontend/node_modules/
+frontend/dist/
