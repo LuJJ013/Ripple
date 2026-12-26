@@ -8,6 +8,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -33,5 +34,13 @@ class AiAssistantApplicationTests {
                 .andExpect(jsonPath("$.code").value(401));
         mvc.perform(get("/user/current").header("Authorization", "Bearer invalid"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsBlankChatBeforeCallingModel() throws Exception {
+        mvc.perform(post("/chat/send").header("Authorization", "Bearer " + jwt.generateToken("alice"))
+                        .contentType("application/json").content("{\"message\":\"  \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400));
+        assertNull(UserContext.getUsername());
     }
 }

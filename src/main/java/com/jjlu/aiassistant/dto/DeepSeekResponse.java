@@ -1,5 +1,8 @@
 package com.jjlu.aiassistant.dto;
 
-public class DeepSeekResponse {
+import java.util.List;
 
+public record DeepSeekResponse(List<Choice> choices) {
+    public record Choice(Message message) {}
+    public record Message(String content) {}
 }
