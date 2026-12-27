@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 @RequestMapping("/api/origin")
 public class OriginController {
     private static final Pattern AGE = Pattern.compile("^(?:我|本人)?(?:现在|今年|刚满|已经)?\\s*(\\d{1,3})\\s*岁");
-    private static final Pattern QUESTION = Pattern.compile("纠结|犹豫|迷茫|不知道|还是|是否|要不要|[？?]");
+    private static final Pattern QUESTION = Pattern.compile("纠结|犹豫|迷茫|不知道|是否|要不要|能不能|想知道|能否|[？?]");
     private static final Pattern WISH = Pattern.compile("想|希望|梦想|目标|打算|计划");
     private final RestClient client;
     private final ObjectMapper json;
@@ -55,7 +55,8 @@ public class OriginController {
         var present = new java.util.StringJoiner("，");
         var wish = new java.util.StringJoiner("，");
         var question = new java.util.StringJoiner("，");
-        for (String raw : text.split("[\\n，,。；;！!]+")) {
+        // 将逗号后的“还是…”留给前一项。问号保留在问题里，后续陈述另起一段。
+        for (String raw : text.split("[\\n。；;！!]+|[，,]+(?!\\s*还是)|(?<=[？?])")) {
             String part = raw.strip();
             var match = AGE.matcher(part);
             if (age.isEmpty() && match.find() && Integer.parseInt(match.group(1)) <= 125) {
@@ -63,7 +64,9 @@ public class OriginController {
                 part = part.substring(match.end()).strip();
             }
             if (part.isBlank()) continue;
-            if (QUESTION.matcher(part).find()) question.add(part);
+            boolean alternatives = part.contains("还是") &&
+                    !part.matches("^(我|本人)?(最近|现在|目前|今年)?还是.*");
+            if (alternatives || QUESTION.matcher(part).find()) question.add(part);
             else if (WISH.matcher(part).find()) wish.add(part);
             else present.add(part);
         }
