@@ -6,6 +6,7 @@ import com.jjlu.whatif.simulation.Conditions;
 import com.jjlu.whatif.simulation.Simulation;
 import com.jjlu.whatif.simulation.PathEngine;
 import com.jjlu.whatif.simulation.Scenario;
+import com.jjlu.whatif.simulation.Outlook;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -40,6 +41,23 @@ public class SimulationController {
         try {
             return new PathEngine().play(new Simulation.Journey(request.origin(), request.start(), request.seed()),
                     input.plan(), request.through(), years, input.manual());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    public record Experiment(PathRequest base, String alternative) {}
+
+    @PostMapping("/v4/outlook")
+    public Outlook.Report outlook(@RequestBody Experiment input) {
+        var base = input.base();
+        if (base == null || base.journey() == null || base.plan() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var request = base.journey();
+        int years = validate(request);
+        try {
+            return new Outlook().compare(new Simulation.Journey(request.origin(), request.start(), request.seed()),
+                    base.plan(), request.through(), years, input.alternative());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }

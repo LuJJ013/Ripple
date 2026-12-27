@@ -1,0 +1,100 @@
+package com.jjlu.whatif.simulation;
+
+import java.util.*;
+
+import static com.jjlu.whatif.simulation.PathEngine.*;
+
+/**
+ * 对照实验：保持前缀不变，后缀使用同一组环境种子。分布来自模拟，
+ * 与现实世界频率无关。样本只返回重放所需的种子和增量，不传整条故事。
+ */
+public final class Outlook {
+    public static final int SIZE = 128;
+    public record Range(int min, double median, int max) {}
+    public record Totals(int stages, int hours, int rests, int setbacks, int costs, int meetings) {}
+    public record Summary(Map<Integer,Integer> distribution, Range hours, Range rests, Range stages,
+                          Range setbacks, Range costs, Range meetings) {}
+    public record Pair(long seed, Totals original, Totals alternative) {}
+    public record Difference(int fewer, int same, int more) {}
+    public record Report(int at, int end, int count, Summary original, Summary alternative,
+                         Difference difference, List<Pair> examples) {}
+
+    private final PathEngine engine = new PathEngine();
+
+    public Report compare(Simulation.Journey journey, Plan plan, int at, int years, String alternative) {
+        var history = engine.play(journey, plan, at, years, true);
+        if (history.pending() != null || at >= history.horizon())
+            throw new IllegalArgumentException("need completed history and time remaining");
+        var moment = history.events().get(at - 1);
+        var other = alternative == null ? null : replace(plan, moment, alternative);
+        // 两条路径都从分岔月开始统计，包含决定本身付出的代价。
+        var before = at == 1 ? new State(6,0,0,0,0,0,0,0,plan.conditions().weeklyHours(),"")
+                : history.events().get(at - 2).after();
+        var draws = new SplittableRandom(journey.seed() ^ (at * 0xD1B54A32D192ED03L));
+        var samples = new ArrayList<Pair>(SIZE);
+        int fewer = 0, more = 0;
+        // 起始种子与分岔月相同的档案共享同一批际遇，重试不会重新抽样。
+        var used = new HashSet<Long>();
+        while (samples.size() < SIZE) {
+            long seed = Integer.toUnsignedLong(draws.nextInt());
+            if (!used.add(seed)) continue;
+            var a = extend(journey, plan, at, years, seed, before);
+            var b = other == null ? null : extend(journey, other, at, years, seed, before);
+            if (b != null && b.stages < a.stages) fewer++;
+            if (b != null && b.stages > a.stages) more++;
+            samples.add(new Pair(seed, a, b));
+        }
+        return new Report(at, history.horizon(), SIZE, summarize(samples.stream().map(Pair::original).toList()),
+                other == null ? null : summarize(samples.stream().map(Pair::alternative).toList()),
+                other == null ? null : new Difference(fewer, SIZE-fewer-more, more), representatives(samples));
+    }
+
+    private Plan replace(Plan plan, Moment moment, String alternative) {
+        if (moment.decision() == null || alternative.equals(moment.selected()) ||
+                moment.decision().options().stream().noneMatch(o -> o.id().equals(alternative)))
+            throw new IllegalArgumentException("not an alternative at this month");
+        var answers = new HashMap<>(plan.answers());
+        answers.put(moment.month(), alternative);
+        return new Plan(plan.scenario(),plan.conditions(),answers,plan.changes(),plan.hours());
+    }
+
+    private Totals extend(Simulation.Journey journey, Plan plan, int at, int years, long seed, State before) {
+        var changes = new HashMap<>(plan.changes());
+        changes.put(at+1,seed);
+        var branch = new Plan(plan.scenario(),plan.conditions(),plan.answers(),changes,plan.hours());
+        var events = engine.play(journey,branch,years*12,years,false).events();
+        var end = events.get(events.size()-1).after();
+        return new Totals(end.completed() - before.completed(),end.hoursSpent() - before.hoursSpent(),
+                end.restMonths() - before.restMonths(), end.setbacks() - before.setbacks(),
+                end.costs() - before.costs(), end.meetings() - before.meetings());
+    }
+
+    private static Summary summarize(List<Totals> samples) {
+        var counts = new TreeMap<Integer,Integer>();
+        for (var t : samples) counts.merge(t.stages, 1, Integer::sum);
+        return new Summary(counts, range(samples, Totals::hours), range(samples, Totals::rests),
+                range(samples, Totals::stages), range(samples, Totals::setbacks), range(samples, Totals::costs),
+                range(samples, Totals::meetings));
+    }
+
+    private static Range range(List<Totals> samples, java.util.function.ToIntFunction<Totals> metric) {
+        int[] values = samples.stream().mapToInt(metric).sorted().toArray();
+        return new Range(values[0], (values[values.length/2 - 1] + values[values.length/2]) / 2.0, values[values.length-1]);
+    }
+
+    // 只展示差异有代表性的实例。合并相同汇总，避免暗示一定有三个结局。
+    private static List<Pair> representatives(List<Pair> samples) {
+        var sorted = samples.stream().sorted(Comparator
+                .comparingInt((Pair p) -> p.alternative == null ? p.original.stages : p.alternative.stages-p.original.stages)
+                .thenComparingInt(p -> p.original.hours)
+                .thenComparingInt(p -> p.original.rests)
+                .thenComparingInt(p -> p.original.setbacks)).toList();
+        var examples = new ArrayList<Pair>();
+        for (int index : new int[]{SIZE/2,0,SIZE-1}) {
+            var p = sorted.get(index);
+            if (examples.stream().noneMatch(e -> e.original.equals(p.original) && Objects.equals(e.alternative,p.alternative)))
+                examples.add(p);
+        }
+        return List.copyOf(examples);
+    }
+}

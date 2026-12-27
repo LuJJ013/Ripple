@@ -28,6 +28,17 @@ class PathApiTests {
                 .andExpect(jsonPath("$.pending.options[0].id").value("DO"));
     }
 
+    @Test void returnsPairedDistribution() throws Exception {
+        String current = request.replace("\"through\":12","\"through\":2").replace("\"answers\":{}","\"answers\":{\"2\":\"DO\"}");
+        String body = "{\"base\":" + current + ",\"alternative\":\"PLAN\"}";
+        mvc.perform(post(prefix+"outlook").contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(128))
+                .andExpect(jsonPath("$.difference.same").isNumber())
+                .andExpect(jsonPath("$.examples[0].alternative.hours").isNumber());
+        mvc.perform(post(prefix+"outlook").contentType("application/json").content(body.replace("PLAN","DO")))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test void rejectsInvalidOrPrematureEntries() throws Exception {
         for (var invalid : new String[] {
                 request.replace("MOVE","UNKNOWN"), request.replace("\"hours\":{}", "\"hours\":{\"2\":41}"),
