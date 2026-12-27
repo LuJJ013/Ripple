@@ -2,6 +2,7 @@
 import {computed,ref,watch} from 'vue'
 import {ArrowRight,Clock3,Leaf,Flag,ChevronLeft,ChevronRight} from '@lucide/vue'
 import {chosen,type Result,type Path,type Moment} from './path'
+import MonthMap from './MonthMap.vue'
 
 const props=defineProps<{data:Result;path:Path;playing:boolean;busy:boolean}>()
 const emit=defineEmits<{pause:[];answer:[id:string];step:[through:number];play:[]}>()
@@ -109,6 +110,7 @@ function label(m:Moment) {
         <p v-if="last.after.direction">此刻的方向 · {{last.after.direction}}</p>
         <p>在 {{decisions.length}} 次选择里，你亲自决定了 {{decisions.filter(e=>!e.automatic).length}} 次。投入了 {{last.after.hoursSpent}} 小时，有 {{last.after.restMonths}} 个月暂时停了下来。</p>
         <p v-if="last.after.setbacks">有 {{last.after.setbacks}} 次没达到预期，留下的经验仍会影响接下来的尝试。</p>
+        <button v-if="list.some(e=>e.action==='SUCCESS')" class="link" @click="inspect(list.find(e=>e.action==='SUCCESS')!.month)">回看第一次完成阶段 →</button>
         <p>还没走完的下一步是「{{last.after.target}}」。</p>
         <slot name="finish"/>
       </div>
@@ -118,6 +120,7 @@ function label(m:Moment) {
 
   <details class="history" @toggle="($event.target as HTMLDetailsElement).open && emit('pause')">
     <summary>回看这条路 · {{through}} 个月 / {{decisions.length}} 次选择</summary>
+    <MonthMap :rows="[{name:path.name,events:list}]" :month="current.month" @select="inspect"/>
     <div class="segments">
       <button @click="history='decisions'" :aria-pressed="history==='decisions'">关键选择</button>
       <button @click="history='results'" :aria-pressed="history==='results'">结果与年末</button>

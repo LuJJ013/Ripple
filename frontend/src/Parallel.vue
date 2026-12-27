@@ -3,6 +3,7 @@ import {computed,ref,watch} from 'vue'
 import {chosen,restorePath,message,type Path,type Moment} from './path'
 import type {Save} from './archive'
 import {firstDifference} from './branches'
+import MonthMap from './MonthMap.vue'
 
 const props=defineProps<{path:Path;save:Save;events:Moment[];busy:boolean}>()
 const emit=defineEmits<{activate:[p:Path];rename:[name:string];drop:[p:Path];fork:[]}>()
@@ -15,6 +16,14 @@ const error=ref('')
 const index=ref(1)
 const end=computed(()=>Math.min(events.value.length,props.events.length))
 const difference=computed(()=>firstDifference(props.events,events.value))
+const turningPoint=computed(()=>{
+  for(let i=0;i<end.value;i++){
+    const a=props.events[i],b=events.value[i]
+    if(a.after.completed!==b.after.completed || a.after.setbacks!==b.after.setbacks)
+      return {month:i+1,detail:a.title+' / '+b.title}
+  }
+  return null
+})
 const pair=computed(()=>[props.events[index.value-1],events.value[index.value-1]])
 const metrics=[['completed','完成阶段'],['hoursSpent','投入小时'],['restMonths','停顿月份'],['setbacks','受阻次数'],
   ['costs','额外开支'],['meetings','协作次数'],['energy','剩余精力'],['preparation','当前准备度']] as const
@@ -67,6 +76,10 @@ watch(other,async(p,_,cleanup)=>{
     <h2>同一个月，两段经历</h2>
     <button v-if="difference" class="link" @click="index=difference">查看最早的差异 · 第 {{difference}} 个月 →</button>
     <p v-else>两条路在共同走过的月份里还没有出现差异。</p>
+    <button v-if="turningPoint" class="link" @click="index=turningPoint.month">
+      阶段结果首次不同 · 第 {{turningPoint.month}} 个月 · {{turningPoint.detail}} →
+    </button>
+    <MonthMap :rows="[{name:path.name,events:props.events},{name:other.name,events}]" :month="index" @select="index=$event"/>
     <div class="spread">
       <label>第 {{index}} 个月 · {{pair[0].date}}</label>
       <button v-if="index!==end" class="link" @click="index=end">回到共同进度</button>
