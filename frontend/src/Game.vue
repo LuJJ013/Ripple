@@ -10,6 +10,7 @@ import DirectionEditor from './DirectionEditor.vue'
 import Crossroads from './Crossroads.vue'
 import Outlook from './Outlook.vue'
 import Parallel from './Parallel.vue'
+import Letters from './Letters.vue'
 import {activate,fork,paths,type Alternative} from './branches'
 import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
@@ -26,7 +27,7 @@ const drafting=ref(false)
 const locked=computed(()=>busy.value || playing.value || drafting.value)
 const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
-const view=ref<'play'|'fork'|'parallel'>('play')
+const view=ref<'play'|'fork'|'parallel'|'letters'>('play')
 const full=computed(()=>paths(props.save).length>=maxPaths)
 const tabs=ref<HTMLElement>()
 function go(tab:typeof view.value){
@@ -125,6 +126,7 @@ function drop(p:Path){
       <button :aria-pressed="view==='play'" :disabled="busy" @click="go('play')">当前推演</button>
       <button :aria-pressed="view==='fork'" :disabled="busy" @click="go('fork')">如果当时</button>
       <button :aria-pressed="view==='parallel'" :disabled="busy" @click="go('parallel')">平行时间线 · {{paths(save).length}}</button>
+      <button :aria-pressed="view==='letters'" :disabled="busy" @click="go('letters')">问问未来</button>
     </nav>
     <p v-if="error" class="error" role="alert">{{error}}</p>
     <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
@@ -134,6 +136,7 @@ function drop(p:Path){
       <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
         :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
     </Crossroads>
+    <Letters v-else-if="view==='letters' && path && data" :path="path" :save="save" :events="data.events"/>
     <Parallel v-else-if="view==='parallel' && path && data" :path="path" :save="save" :events="data.events"
       :busy="busy" @activate="switchPath" @drop="drop" @rename="rename" @fork="go('fork')"/>
     <template v-else>
@@ -201,6 +204,7 @@ function drop(p:Path){
         @answer="advance(through+1,$event)" @step="advance" @play="play" @pause="pause">
       <template #finish>
         <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
+        <button class="link" @click="go('letters')">读一封来自未来的信</button>
       </template>
       <template #extra>
         <details class="intervene" v-if="!done && !data.pending" @toggle="($event.target as HTMLDetailsElement).open && pause()">

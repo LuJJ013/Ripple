@@ -118,6 +118,16 @@ public class OriginController {
         }
     }
 
+    @PostMapping(value="/reflect",consumes=MediaType.APPLICATION_JSON_VALUE)
+    public List<Reflection.Letter> reflect(@RequestBody Reflection.Request request) {
+        if(!request.valid()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        try {
+            return Reflection.read(request,complete(Reflection.PROMPT,json.writeValueAsString(request)));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        }
+    }
+
     private Origin askModel(String text) {
         String prompt = """
                 将用户自述整理成 JSON 对象，只有四个字符串字段。age 为本人当前年龄数字，
