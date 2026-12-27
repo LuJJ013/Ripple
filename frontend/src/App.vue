@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Feather, LockKeyhole, Sparkles } from '@lucide/v
 
 import Timeline from './Timeline.vue'
 import Game from './Game.vue'
+import Vault from './Vault.vue'
 import Interview from './Interview.vue'
 import {summary,type Profile} from './profile'
 import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
@@ -71,7 +72,7 @@ function finishProfile(profile:Profile){
   restore()
 }
 function erase(){
-  if(!confirm('确定要删除此浏览器里的起点档案吗？')) return
+  if(!confirm('删除当前起点及其所有时间线？之前保留的副本不会删除。')) return
   try{writeSave(saved.value)}catch(e){error.value=(e as Error).message;return}
   saved.value=undefined; text.value=''; ai.value=false; origin.value=empty(); go('write')
 }
@@ -100,6 +101,7 @@ function erase(){
           <button v-if="saved" type="button" @click="restore" :disabled="busy">取消</button>
         </div>
       </form>
+      <Vault v-if="!saved && !readError" :disabled="busy"/>
     </section>
     <section v-else-if="stage==='edit'">
       <div class="kicker">ORIGIN &nbsp; 00</div>

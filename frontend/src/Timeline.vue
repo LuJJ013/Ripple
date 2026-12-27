@@ -3,6 +3,7 @@ import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {duration,maxYears,newJourney,writeSave,type Save,type Conditions} from './archive'
 
 import CharacterLog from './CharacterLog.vue'
+import Vault from './Vault.vue'
 import {isLifeEvent,type MonthEvent} from './life'
 
 const props=defineProps<{save:Save}>()
@@ -222,6 +223,7 @@ onUnmounted(()=>{
       </div>
     </div>
   </details>
+  <Vault :save="save" :disabled="pending||playing" @pause="playing && pause()"/>
   <div class="actions">
     <button :disabled="pending||playing" @click="emit('edit')">修改起点</button>
     <button :disabled="pending||playing" @click="emit('erase')">删除档案</button>

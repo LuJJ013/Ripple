@@ -11,6 +11,7 @@ import Crossroads from './Crossroads.vue'
 import Outlook from './Outlook.vue'
 import Parallel from './Parallel.vue'
 import Letters from './Letters.vue'
+import Vault from './Vault.vue'
 import {activate,fork,paths,type Alternative} from './branches'
 import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
@@ -221,6 +222,7 @@ function drop(p:Path){
     </Playback>
     </template>
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
+    <Vault :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
     <div class="actions manage">
       <button :disabled="locked" @click="emit('edit')">修改起点</button>
       <button :disabled="locked" @click="emit('erase')">删除档案</button>
