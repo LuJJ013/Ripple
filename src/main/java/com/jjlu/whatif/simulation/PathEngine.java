@@ -12,7 +12,11 @@ import static com.jjlu.whatif.simulation.PathEngine.Weather.*;
  */
 public final class PathEngine {
     public record Plan(Scenario scenario, Conditions conditions, Map<Integer, String> answers,
-                       Map<Integer, Long> changes, Map<Integer, Integer> hours, Directions directions) {
+                       Map<Integer, Long> changes, Map<Integer, Integer> hours, Directions directions, LifeConfig life) {
+        public Plan(Scenario scenario, Conditions conditions, Map<Integer,String> answers,
+                    Map<Integer,Long> changes, Map<Integer,Integer> hours, Directions directions) {
+            this(scenario,conditions,answers,changes,hours,directions,null);
+        }
         public Plan(Scenario scenario, Conditions conditions, Map<Integer,String> answers,
                     Map<Integer,Long> changes, Map<Integer,Integer> hours) {
             this(scenario,conditions,answers,changes,hours,null);
@@ -38,7 +42,7 @@ public final class PathEngine {
     }
 
     public record State(int energy, int preparation, int hoursSpent, int restMonths, int completed,
-                        int setbacks, int costs, int meetings, int weeklyHours, String target, String direction) {}
+                        int setbacks, int costs, int meetings, int weeklyHours, String target, String direction, Living.Detail life) {}
     public record Option(String id, String label, String tradeoff) {}
     public record Decision(int month, String context, String prompt, List<Option> options) {}
     public record Moment(int month, YearMonth date, String action, String title, String context,
@@ -93,6 +97,8 @@ public final class PathEngine {
         private final Simulation.Journey journey;
         private final Plan plan;
         private final Scenario scene;
+        // 未写入 life 的旧档沿用原来的 v4 结算。
+        private final Living living;
         private final Conditions rules;
         private long seed;
         private int weekly, energy = 6, preparation, spent, rested, completed, setbacks, costs, meetings;
@@ -111,7 +117,12 @@ public final class PathEngine {
             this.rules = plan.conditions();
             this.seed = journey.seed();
             this.weekly = rules.weeklyHours();
-            if (plan.directions()!=null) return; // 不把单个方向的经验套在另一个方向上
+            living=plan.life()==null?null:new Living(plan);
+            if(living!=null) {
+                if(living.arc()!=null) preparation=living.arc().initialPreparation();
+                return;
+            }
+            if (plan.directions()!=null) return;
             var bg = rules.background();
             if (scene == Scenario.WORK && rules.job())
                 preparation = bg == Conditions.Background.OFFER ? 4 : bg == Conditions.Background.TALKING ? 2 : 0;
@@ -124,7 +135,8 @@ public final class PathEngine {
             seed = plan.changes().getOrDefault(m, seed);
             weekly = plan.hours().getOrDefault(m, weekly);
             draw = Month.draw(seed, m);
-            available = weekly * (draw.weather == BUSY ? 2 : draw.weather == SHIFT ? 3 : 4);
+            int weeks=draw.weather==BUSY?2:draw.weather==SHIFT?3:4;
+            available=living==null?weekly*weeks:living.begin(weekly,weeks);
             if (waiting || m < nextChoice || m % 12 == 11 || m % 12 == 0 || energy < 2) return null;
 
             if (plan.directions()!=null && (direction==null || m%12==1)) {
@@ -132,9 +144,11 @@ public final class PathEngine {
                 var b=plan.directions().b();
                 return new Decision(m,draw.weather.text,
                         direction==null ? "这段时间，你想先走哪条路？" :
-                                "新的一年，要继续「"+direction.name()+"」，还是换个方向？换方向后保留过往经历，重新积累准备度。",
+                                "新的一年，要继续「"+direction.name()+"」，还是换个方向？" +
+                                        (living==null?"换方向后保留过往经历，重新积累准备度。":"每条路保留自己的进展，精力和生活压力会一起带过去。"),
                         List.of(new Option("A",a.name(),a.tradeoff()),new Option("B",b.name(),b.tradeoff())));
             }
+            if(living!=null && (available==0 || m>2 && !living.arc().canAttempt(m))) return null;
             var options = new ArrayList<Option>();
             String prompt;
             if (m == 2) {
@@ -146,7 +160,8 @@ public final class PathEngine {
                 if (preparation < 3 && m < nextChoice + 2) return null;
                 prompt = (lastFailed
                         ? "上次没能完成，这次要重试吗？" : "到了可以检验进展的时候。") + " 目标是「" + target() + "」。";
-                options.add(new Option("TRY", "按现有条件试一次", "消耗 2 点精力，下月看结果"));
+                if(living!=null) prompt=living.arc().window(m)+" 这次想检验「"+target()+"」吗？";
+                options.add(new Option("TRY", living==null?"按现有条件试一次":living.arc().opportunity(), "消耗 2 点精力，下月看结果"));
                 if (rules.allowCosts() && weekly >= 4 && available >= 8 && costs < 2 * ((m - 1) / 12 + 1))
                     options.add(new Option("TOOLS", "使用额外的工具或资料", "花 1 点模拟预算和 2 点精力，增加准备度，仍可能受阻"));
                 if (rules.allowContacts())
@@ -159,18 +174,30 @@ public final class PathEngine {
         }
 
         private String target() {
+            if(living!=null && living.arc()!=null){
+                var primary=living.arc().goal();
+                if(direction==null) return primary;
+                int n=progress.getOrDefault(direction,0);
+                return n<direction.goals().size()?primary+" · "+direction.goals().get(n):primary;
+            }
             if (direction!=null) return direction.target(progress.getOrDefault(direction,0));
             return plan.directions()==null ? scene.target(completed) : "选一个方向先试一段时间";
         }
 
         private String task(int index) {
+            if(living!=null && living.arc()!=null && (direction==null || index%2==1 ||
+                    progress.getOrDefault(direction,0)>=3)) return living.arc().task(index);
             var tasks=direction==null ? scene.routines : direction.tasks();
             return tasks.get(index % tasks.size());
         }
 
         private String automatic(Decision decision) {
             if (has(decision,"A")) {
-                if (direction!=null) return direction.equals(plan.directions().a()) ? "A" : "B";
+                if (direction!=null) {
+                    boolean stayA=direction.equals(plan.directions().a());
+                    if(living!=null && living.changeRoute()) stayA=!stayA;
+                    return stayA?"A":"B";
+                }
                 var a=plan.directions().a();
                 var b=plan.directions().b();
                 boolean light=rules.preference()==SECURITY || rules.preference()==BALANCE;
@@ -178,6 +205,7 @@ public final class PathEngine {
             }
             if (month == 2) return rules.preference() == SECURITY || rules.preference() == BALANCE ? "PLAN" : "DO";
             boolean balance = rules.preference() == BALANCE;
+            if(living!=null && living.strained() && energy<=3 && month-lastRest>=4) return "REST";
             if (balance && (energy <= 2 || draw.weather == BUSY) && month - lastRest >= 4) return "REST";
             int threshold = rules.preference() == EXPLORE ? 3 : rules.preference() == SECURITY ? 8 : 5;
             if (preparation < threshold && preparation < 9) return "WAIT";
@@ -191,6 +219,7 @@ public final class PathEngine {
         }
 
         Moment finish(Decision decision, String answer) {
+            int beforeEnergy=energy;
             boolean auto = "AUTO".equals(answer);
             String selected = auto ? automatic(decision) : answer;
             if (decision != null) {
@@ -206,6 +235,11 @@ public final class PathEngine {
                 record("BEGIN", "落下第一笔", "你写下「" + focus + "」。" + start + "。", "本次按每周 " + weekly + " 小时起步，先做一个小尝试。", 0);
             } else if (waiting) result();
             else if (month % 12 == 0) review();
+            else if(living!=null && available==0) {
+                rest(true);
+                record("BLOCKED","这月没有可用时段","通勤、陪伴或想保留的空闲时间占满了日程。本月计划暂停。",
+                        "可以在下个月开始前调整每周可用时间。",lastDecision);
+            }
             else if (energy < 2 || (energy == 2 && rules.preference() == BALANCE)) {
                 rest(false);
             } else if (draw.weather == BUSY && draw.variant < 38 && lastRest != month - 1) {
@@ -218,21 +252,42 @@ public final class PathEngine {
                 boolean light=direction!=null && !direction.focused();
                 int h = Math.min(available, light ? 4 : 10);
                 int gain = h >= 8 ? 2 : 1;
-                work(h, gain, light && routine%2==0 ? 0 : 1);
+                work(living==null?h:light?4:10, gain, light && routine%2==0 ? 0 : 1);
                 String task = task(routine++ + completed);
                 String intro = draw.weather == BUSY ? "你只留下一小段时间，" : draw.weather == CLEAR
                         ? "难得有连贯的空档，你" : draw.weather == SHIFT ? "你换了个时段，" : "你";
                 record("ROUTINE", "日常的一步", intro + task + "。",
-                        "这个月用了 " + h + " 小时。正在准备的是「" + target() + "」。", lastDecision);
+                        living==null?"这个月用了 " + h + " 小时。正在准备的是「" + target() + "」。":
+                                living.arc().window(month)+" 正在准备「"+target()+"」。",
+                        living!=null && living.arc().memoryMonth()>0?living.arc().memoryMonth():lastDecision);
             }
             String context = draw.weather.text;
             if (plan.hours().containsKey(month)) context += " · 可用时间改为每周 " + weekly + " 小时";
-            var state = new State(energy, preparation, spent, rested, completed, setbacks, costs, meetings, weekly, target(), direction==null ? null : direction.name());
+            var detail=living==null?null:living.close(month,action,beforeEnergy);
+            if(detail!=null){
+                if(available==0 && (month==1 || action.equals("DIRECTION"))) {
+                    text=month==1?"你先记下了想尝试的方向。":"你确定了「"+direction.name()+"」这个方向。";
+                    reason="本月没有剩余时段，未实际投入。";
+                }
+                if(detail.usedHours()>0) reason+=" 本月投入 "+detail.usedHours()+" 小时。";
+                if(action.equals("DIRECTION") && auto && title.equals("换个方向"))
+                    reason+=" 此前方向出现连续受阻或资源压力，人物尝试了另一条路。";
+            }
+            var state = new State(energy, preparation, spent, rested, completed, setbacks, costs, meetings,
+                    weekly, target(), direction==null ? null : direction.name(),detail);
             return new Moment(month, journey.start().plusMonths(month), action, title, context, text, reason, cause,
                     state, decision, selected, auto);
         }
 
         private void work(int hours, int gain, int fatigue) {
+            if(living!=null){
+                int used=living.allocate(hours,direction!=null && !direction.focused());
+                if(used==0) return;
+                spent+=used;
+                preparation=Math.min(10,preparation+living.gain(gain));
+                energy=Math.max(0,energy-fatigue);
+                return;
+            }
             spent += Math.min(available, hours);
             preparation = Math.min(10, preparation + gain);
             energy -= fatigue;
@@ -250,12 +305,19 @@ public final class PathEngine {
                         lastFailed=false;
                         routine=0;
                     }
+                    if(living!=null){
+                        int foundation=living.activate(id.equals("A")?0:1,month);
+                        if(changed || direction==null) {
+                            preparation=foundation;
+                            lastResult=living.arc().memoryMonth();
+                        }
+                    }
                     int previous=lastDecision;
                     direction=next;
                     work(next.focused()?12:3, next.focused() && available>=8?3:1, next.focused()?2:1);
                     record("DIRECTION", changed ? "换个方向" : "确定方向",
                             "你选择「"+next.name()+"」，先"+task(routine++)+"。这段时间想做到的是「"+target()+"」。",
-                            (changed?"这条路以前完成的阶段仍然保留，准备度从头积累。":"")+next.tradeoff()+"。",previous==0?1:previous);
+                            (changed?(living==null?"这条路以前完成的阶段仍然保留，准备度从头积累。":"你带回了这个方向累积的经验和阶段记录。"):"")+next.tradeoff()+"。",previous==0?1:previous);
                 }
                 case "DO" -> {
                     work(12, available >= 8 ? 4 : 2, 2);
@@ -296,6 +358,28 @@ public final class PathEngine {
 
         private void result() {
             waiting = false;
+            if(living!=null){
+                var arc=living.arc();
+                int bonus=living.experience(),penalty=living.stressPenalty();
+                int difficulty=arc.difficulty(draw.difficulty);
+                lastFailed=preparation+draw.weather.bonus+bonus-penalty<difficulty;
+                String detail="准备 "+preparation+"，日程修正 "+draw.weather.bonus+
+                        "，经验加成 "+bonus+"，压力扣减 "+penalty+"，本次难度 "+difficulty+"。";
+                String outcome=living.result(!lastFailed,month);
+                if(lastFailed){
+                    setbacks++;
+                    preparation=Math.min(10,preparation+1);
+                    record("SETBACK","还有一步之遥",outcome,detail,lastDecision);
+                }else{
+                    completed++;
+                    if(direction!=null) progress.merge(direction,1,Integer::sum);
+                    preparation=Math.min(4,preparation/3+1);
+                    record("SUCCESS","完成了一步",outcome,detail,lastDecision);
+                }
+                energy=Math.min(6,energy+1);
+                lastResult=month;
+                return;
+            }
             int effort = preparation + draw.weather.bonus;
             lastFailed = effort < draw.difficulty;
             String goal = target();

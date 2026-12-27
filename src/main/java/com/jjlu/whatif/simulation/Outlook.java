@@ -28,7 +28,7 @@ public final class Outlook {
         var moment = history.events().get(at - 1);
         var other = alternative == null ? null : replace(plan, moment, alternative);
         // 两条路径都从分岔月开始统计，包含决定本身付出的代价。
-        var before = at == 1 ? new State(6,0,0,0,0,0,0,0,plan.conditions().weeklyHours(),"",null)
+        var before = at == 1 ? new State(6,0,0,0,0,0,0,0,plan.conditions().weeklyHours(),"",null,null)
                 : history.events().get(at - 2).after();
         var draws = new SplittableRandom(journey.seed() ^ (at * 0xD1B54A32D192ED03L));
         var samples = new ArrayList<Pair>(SIZE);
@@ -55,13 +55,13 @@ public final class Outlook {
             throw new IllegalArgumentException("not an alternative at this month");
         var answers = new HashMap<>(plan.answers());
         answers.put(moment.month(), alternative);
-        return new Plan(plan.scenario(),plan.conditions(),answers,plan.changes(),plan.hours(),plan.directions());
+        return new Plan(plan.scenario(),plan.conditions(),answers,plan.changes(),plan.hours(),plan.directions(),plan.life());
     }
 
     private Totals extend(Simulation.Journey journey, Plan plan, int at, int years, long seed, State before) {
         var changes = new HashMap<>(plan.changes());
         changes.put(at+1,seed);
-        var branch = new Plan(plan.scenario(),plan.conditions(),plan.answers(),changes,plan.hours(),plan.directions());
+        var branch = new Plan(plan.scenario(),plan.conditions(),plan.answers(),changes,plan.hours(),plan.directions(),plan.life());
         var events = engine.play(journey,branch,years*12,years,false).events();
         var end = events.get(events.size()-1).after();
         return new Totals(end.completed() - before.completed(),end.hoursSpent() - before.hoursSpent(),
