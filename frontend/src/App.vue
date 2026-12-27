@@ -44,7 +44,7 @@ async function tryDemo(){
     const info=await api<Scenes>('scenarios',sample)
     const date=today()
     const {start,seed}=newJourney(date)
-    const journey:Path={version:4,id:crypto.randomUUID(),name:'海边的一年',scenario:'MOVE',years:1,
+    const journey:Path={version:4,id:crypto.randomUUID(),name:'海边的一年',scenario:'MOVE',years:1,life:{a:'MOVE',b:'GENERAL'},
       start,seed,through:1,answers:{},hours:{},changes:{},awaiting:true,automatic:false,
       conditions:{weeklyHours:5,allowContacts:false,allowCosts:false},directions:info.directions.MOVE}
     demo.value={text:'',origin:sample,date,journey}

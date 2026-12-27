@@ -7,12 +7,16 @@ export type Route = {name:string;pace:'FOCUSED'|'FLEXIBLE';tasks:string[];goals:
 export type Directions={a:Route;b:Route}
 export type Scenes = {suggested:Scene;directions:Record<Scene,Directions>; options:{id:Scene;name:string;description:string}[]}
 export type Fork = {parent:string; month:number; reason:string}
+export type LifeConfig={a:Scene;b:Scene;savings?:number;income?:number;expenses?:number;commute?:number;family?:boolean;reserveHours?:number;extraA?:number;extraB?:number}
+export type LifeDetail={scene:Scene|null;phase:string;memory:string;memoryMonth:number;skill:number;stress:number;balance:number|null;familyHours:number;spareHours:number;income:number|null;usedHours:number;commuteHours:number;shortage:number;totalSpare:number;totalFamily:number;highStressMonths:number}
 export type Path = {
+  life?:LifeConfig
   id:string; name:string; version:4; interactiveFrom?:never; start:string; through:number; years:number; seed:number
   conditions:Conditions; scenario:Scene; answers:Record<number,string>; hours:Record<number,number>
   changes:Record<number,number>; directions?:Directions; awaiting:boolean; automatic:boolean; fork?:Fork
 }
 export interface Stats {
+  life?:LifeDetail
   energy:number; preparation:number; hoursSpent:number; restMonths:number; completed:number
   setbacks:number; costs:number; meetings:number; weeklyHours:number; target:string;direction:string|null
 }
@@ -39,9 +43,15 @@ export function validDirections(d:Directions):boolean {
       Array.isArray(list) && list.length===3 && list.every(v=>labelOK(v,64)))) &&
     d.a.name.trim()!==d.b.name.trim()
 }
+export function validLife(c:LifeConfig):boolean {
+  return !!c && scenarios.includes(c.a) && scenarios.includes(c.b) &&
+    (c.family===undefined || typeof c.family==='boolean') &&
+    [c.commute,c.reserveHours].every(n=>n===undefined || between(n,0,40)) &&
+    [c.savings,c.income,c.expenses,c.extraA,c.extraB].every(n=>n===undefined || between(n,0,10000000))
+}
 export function validPath(p:Path):boolean {
   const c=p?.conditions, f=p?.fork
-  return p?.version===4 && labelOK(p.id,50) && labelOK(p.name,40) &&
+  return p?.version===4 && (p.life===undefined || validLife(p.life)) && labelOK(p.id,50) && labelOK(p.name,40) &&
     /^\d{4}-(0[1-9]|1[0-2])$/.test(p.start) && between(+p.start.slice(0,4),1,9999-p.years) &&
     seedOK(p.seed) && between(p.years,1,10) && between(p.through,1,p.years*12) &&
     typeof p.automatic==='boolean' && typeof p.awaiting==='boolean' && (!p.awaiting || p.through<p.years*12) &&
@@ -59,8 +69,8 @@ export function pathOf(save:Save):Path|undefined {
   return save.journey?.version===4 ? save.journey as Path : undefined
 }
 export function request(origin:Origin,p:Path,through:number,manual:boolean) {
-  const {start,years,seed,scenario,conditions,answers,changes,hours,directions}=p
-  return {journey:{origin,start,years,seed,through},plan:{scenario,conditions,answers,changes,hours,directions},manual}
+  const {start,years,seed,scenario,conditions,answers,changes,hours,directions,life}=p
+  return {journey:{origin,start,years,seed,through},plan:{scenario,conditions,answers,changes,hours,directions,life},manual}
 }
 export async function api<T>(endpoint:string,body:unknown,signal?:AbortSignal):Promise<T> {
   const res=await fetch('/api/simulation/v4/'+endpoint,{method:'POST',signal,

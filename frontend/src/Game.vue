@@ -6,6 +6,7 @@ import {maxYears} from './archive'
 import {usePlay} from './usePlay'
 import {summary} from './profile'
 import Playback from './Playback.vue'
+import LifeSetup from './LifeSetup.vue'
 import DirectionEditor from './DirectionEditor.vue'
 import Crossroads from './Crossroads.vue'
 import Outlook from './Outlook.vue'
@@ -18,7 +19,7 @@ import './game.css'
 
 const props=defineProps<{save:Save;preview?:boolean}>()
 const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[];leave:[]}>()
-const {path,data,directions,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
+const {path,data,directions,life,toggleRoutes,rememberSetup,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
   playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s),props.preview)
 const origin=props.save.origin
 const last=computed(()=>data.value?.events.at(-1))
@@ -36,10 +37,12 @@ function decide(id:string){
 }
 const full=computed(()=>paths(props.save).length>=maxPaths)
 const tabs=ref<HTMLElement>()
-function go(tab:typeof view.value){
+const choiceMonth=ref<number>()
+function go(tab:typeof view.value,month?:number){
   if(busy.value) return
   pause()
   error.value=''
+  choiceMonth.value=month
   view.value=tab
   nextTick(()=>tabs.value?.scrollIntoView({block:'nearest'}))
 }
@@ -128,7 +131,16 @@ function drop(p:Path){
           <p v-if="origin.question">{{origin.question}}</p>
           <p v-if="save.profile && summary(save.profile)">确认的补充 · {{summary(save.profile)}}</p>
           <p v-if="path?.directions">模拟方向 · {{path.directions.a.name}} / {{path.directions.b.name}}</p>
-          <p v-if="path" class="note">开始时每周 {{path.conditions.weeklyHours}} 小时 · {{path.conditions.allowCosts?'允许额外开支':'不额外花钱'}} · {{path.conditions.allowContacts?'可结识虚构同伴':'不新增同伴'}}</p>
+          <p v-if="path" class="note">开始时每周 {{path.conditions.weeklyHours}} 小时 · {{path.conditions.allowCosts?'可用工具点数':'不用工具点数'}} · {{path.conditions.allowContacts?'可结识虚构同伴':'不新增同伴'}}</p>
+          <template v-if="path?.life">
+            <p class="note">从每周时间里扣除通勤 {{path.life.commute ?? 0}} 小时、陪伴 {{path.life.family?1:0}} 小时，再留给自己 {{path.life.reserveHours ?? 0}} 小时。</p>
+            <p class="note" v-if="path.life.savings!==undefined && path.life.income!==undefined && path.life.expenses!==undefined">
+              试算起点 {{path.life.savings}} 元 · 每月收入 {{path.life.income}} 元，日常开支 {{path.life.expenses}} 元。
+              <template v-if="path.directions">方向 A、B 每月各加 {{path.life.extraA ?? 0}}、{{path.life.extraB ?? 0}} 元开支。</template>
+              <template v-else>计划每月另花 {{path.life.extraA ?? 0}} 元。</template>
+            </p>
+          </template>
+          <p class="note" v-else-if="path">这条时间线沿用旧版规则。可在「我的档案」中保留并新开，体验生活条件与阶段记忆。</p>
         </div>
       </details>
     </div>
@@ -141,7 +153,7 @@ function drop(p:Path){
     <p v-if="error" class="error" role="alert">{{error}}</p>
     <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
     <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
-    <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events"
+    <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events" :month="choiceMonth"
       :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
       <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
         :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
@@ -188,8 +200,9 @@ function drop(p:Path){
         </div>
         <p>{{scenes.options.find(o=>o.id===scenario)?.description}}</p>
         <p class="note" v-if="save.profile && summary(save.profile)">你确认的补充 · {{summary(save.profile)}}</p>
-        <button class="link" @click="emit('profile')">{{save.profile?'修改补充信息':'补充起点信息'}}</button>
-        <DirectionEditor v-if="scenario" :scenes="scenes" :scene="scenario" :origin="origin" v-model="directions" @loading="drafting=$event"/>
+        <button class="link" @click="rememberSetup();emit('profile')">{{save.profile?'修改补充信息':'补充起点信息'}}</button>
+        <DirectionEditor v-if="scenario" :scenes="scenes" :scene="scenario" :origin="origin" v-model="directions"
+          v-model:life="life" @toggle="toggleRoutes" @loading="drafting=$event"/>
       </fieldset>
       <fieldset class="sheet setup" :disabled="locked">
         <span class="eyebrow">02　这次推演的条件</span>
@@ -199,9 +212,10 @@ function drop(p:Path){
             <option v-for="h in 40" :key="h" :value="h">{{h}} 小时</option>
           </select>
         </label>
-        <label><input type="checkbox" v-model="conditions.allowCosts">允许额外开支（模拟预算）</label>
+        <label><input type="checkbox" v-model="conditions.allowCosts">允许使用工具或资料（模拟点数）</label>
         <label><input type="checkbox" v-model="conditions.allowContacts">允许遇见新的虚构同伴</label>
-        <small>不勾选也可以走完整条路。每周至少 4 小时才会出现付费选项。</small>
+        <small>不勾选也能走完整条路。使用工具需要每周至少 4 小时、当月可用至少 8 小时，不扣实际金额。</small>
+        <LifeSetup v-model="life" :directions="directions" :weekly="conditions.weeklyHours"/>
         <div class="actions">
           <button class="primary" @click="play">开始推演 <ArrowRight/></button>
           <button @click="advance(1)">推进一个月</button>
@@ -211,7 +225,7 @@ function drop(p:Path){
       </fieldset>
     </div>
     <Playback v-if="data && path" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
-        @answer="decide" @step="advance" @play="play" @pause="pause">
+        @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
         <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
         <button class="link" @click="go('letters')">读一封来自未来的信</button>

@@ -4,10 +4,10 @@ import {ArrowRight,Split} from '@lucide/vue'
 import {chosen,type Moment,type Path} from './path'
 import type {Alternative} from './branches'
 
-const props=defineProps<{path:Path;events:Moment[];busy:boolean;full:boolean}>()
+const props=defineProps<{path:Path;events:Moment[];busy:boolean;full:boolean;month?:number}>()
 const emit=defineEmits<{fork:[choice:Alternative];manage:[]}>()
 const points=computed(()=>props.events.filter(e=>e.decision))
-const month=ref(points.value[0]?.month ?? 0)
+const month=ref(props.month ?? points.value[0]?.month ?? 0)
 const point=computed(()=>points.value.find(e=>e.month===month.value))
 const options=computed(()=>point.value?.decision?.options.filter(o=>o.id!==point.value?.selected) ?? [])
 const answer=ref(options.value[0]?.id)

@@ -1,6 +1,14 @@
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue'
 import {duration,newJourney,writeSave,type Save,type Conditions} from './archive'
-import {api,message,pathOf,replay,restorePath,validDirections,type Directions,type Path,type Result,type Scene,type Scenes} from './path'
+import {api,message,pathOf,replay,restorePath,validDirections,validLife,type Directions,type LifeConfig,type Path,type Result,type Scene,type Scenes} from './path'
+
+type RouteDraft={soloExtra?:number;pair?:{directions:Directions}&Pick<LifeConfig,'a'|'b'|'extraA'|'extraB'>}
+type SetupDraft={
+  seed:number;start:string;scenario:Scene;dual:boolean;routes:Partial<Record<Scene,RouteDraft>>
+  life:LifeConfig;conditions:Conditions;automatic:boolean;speed:number
+}
+// 仅用于在本页往返起点访谈。未确认的草稿不进存档，也不与试玩共享。
+let draft:SetupDraft|undefined
 
 export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
   const path=computed(()=>pathOf(read()))
@@ -12,6 +20,8 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
   const conditions=ref<Conditions>({weeklyHours:profile?.hours ?? 4,allowCosts:false,allowContacts:false,
     background:profile?.background,preference:profile?.preference})
   const directions=ref<Directions>()
+  const life=ref<LifeConfig>({a:'GENERAL',b:'GENERAL'})
+  let routes:SetupDraft['routes']={}
   const data=ref<Result>()
   const years=ref(duration(start))
   const automatic=ref(path.value?.automatic ?? false)
@@ -25,6 +35,47 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
   const delay=computed(()=>5000/speed.value)
   let timer:number|undefined
   let controller:AbortController|undefined
+
+  function keepRoute(scene:Scene) {
+    const entry=routes[scene] ??= {}
+    const {a,b,extraA,extraB}=life.value
+    if(directions.value) entry.pair={directions:directions.value,a,b,extraA,extraB}
+    else entry.soloExtra=extraA
+  }
+  function loadRoute(scene:Scene,dual:boolean,reset=false){
+    if(!scenes.value) return
+    if(!dual){
+      directions.value=undefined
+      life.value={...life.value,a:scene,b:scene,extraA:routes[scene]?.soloExtra,extraB:undefined}
+      return
+    }
+    // 对应本机 Directions.suggest 的固定模板。改名或采用 AI 草稿后仍以用户核对的类别为准。
+    const focus=initial.origin.wish+' '+initial.origin.question
+    const studyJob=(scene==='WORK'||scene==='STUDY') && /考研|读研|升学/.test(focus) && /工作|就业|求职/.test(focus)
+    const saved=reset?undefined:routes[scene]?.pair
+    directions.value=saved?.directions ?? JSON.parse(JSON.stringify(scenes.value.directions[scene]))
+    life.value.a=saved?.a ?? (studyJob?'STUDY':scene)
+    life.value.b=saved?.b ?? (studyJob?'WORK':scene==='MOVE'||scene==='WORK'?'GENERAL':scene)
+    life.value.extraA=routes[scene]?.pair?.extraA
+    life.value.extraB=routes[scene]?.pair?.extraB
+  }
+  function toggleRoutes(reset=false){
+    const scene=scenario.value
+    if(!scene) return
+    keepRoute(scene)
+    loadRoute(scene,!directions.value || reset,reset)
+  }
+  watch(scenario,(next,prev)=>{
+    if(!prev || !next || path.value) return
+    keepRoute(prev)
+    loadRoute(next,!!directions.value)
+  })
+  function rememberSetup(){
+    if(preview || path.value || !scenario.value) return
+    keepRoute(scenario.value)
+    draft={seed:start.seed,start:start.start,scenario:scenario.value,dual:!!directions.value,routes,
+      life:life.value,conditions:conditions.value,automatic:automatic.value,speed:speed.value}
+  }
 
   function pause(){
     playing.value=false
@@ -65,7 +116,19 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
         const info=await api<Scenes>('scenarios',initial.origin,signal)
         if(!signal.aborted){
           scenes.value=info
-          scenario.value=info.suggested
+          const prior=!preview && draft?.seed===start.seed && draft.start===start.start ? draft : undefined
+          if(!preview) draft=undefined
+          scenario.value=prior?.scenario ?? info.suggested
+          if(prior){
+            routes=prior.routes
+            life.value=prior.life
+            conditions.value.allowCosts=prior.conditions.allowCosts
+            conditions.value.allowContacts=prior.conditions.allowContacts
+            conditions.value.weeklyHours=profile?.hours ?? prior.conditions.weeklyHours
+            automatic.value=prior.automatic
+            speed.value=prior.speed
+          }
+          loadRoute(scenario.value,prior?.dual ?? initial.origin.question.includes('还是'))
         }
       }
     })
@@ -73,7 +136,9 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
   function fresh():Path {
     if(!scenario.value) throw new Error('请选择推演情景。')
     if(directions.value && !validDirections(directions.value)) throw new Error('请填写两个不同的方向名称，检查是否有留空的活动或目标。')
-    return {directions:directions.value,id:crypto.randomUUID(),name:'最初的路',version:4,start:start.start,seed:start.seed,
+    const config=directions.value ? {...life.value} : {...life.value,a:scenario.value,b:scenario.value,extraB:undefined}
+    if(!validLife(config)) throw new Error('请检查生活条件。时间需为 0 到 40 的整数，金额需为 0 到 1000 万的整数。')
+    return {directions:directions.value,life:config,id:crypto.randomUUID(),name:'最初的路',version:4,start:start.start,seed:start.seed,
       through:0,years:years.value,automatic:automatic.value,scenario:scenario.value,conditions:{...conditions.value},
       answers:{},changes:{},hours:{},awaiting:false}
   }
@@ -130,6 +195,6 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
     pause()
     document.removeEventListener('visibilitychange',visibility)
   })
-  return {path,data,directions,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
+  return {path,data,directions,life,toggleRoutes,rememberSetup,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
     playing,busy,error,act,setup,advance,play,pause,settings,persist}
 }
