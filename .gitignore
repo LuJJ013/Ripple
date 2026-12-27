@@ -37,3 +37,4 @@ src/main/resources/application-local.yml
 frontend/node_modules/
 frontend/dist/
 frontend/.build-hash
+tests/browser/node_modules/
