@@ -27,6 +27,7 @@ const turningPoint=computed(()=>{
 const pair=computed(()=>[props.events[index.value-1],events.value[index.value-1]])
 const metrics=[['completed','完成阶段'],['hoursSpent','投入小时'],['restMonths','停顿月份'],['setbacks','受阻次数'],
   ['costs','额外开支'],['meetings','协作次数'],['energy','剩余精力'],['preparation','当前准备度']] as const
+const resources=[['totalSpare','空闲小时'],['totalFamily','陪伴小时'],['highStressMonths','高压月份'],['balance','月末余额（元）']] as const
 const config=(p:Path)=>p.fork?'从「'+p.fork.parent+'」第 '+p.fork.month+' 个月分出，'+p.fork.reason:'从最初的起点出发'
 watch(others,list=>{if(!other.value) id.value=list[0]?.id})
 watch(other,async(p,_,cleanup)=>{
@@ -91,6 +92,7 @@ watch(other,async(p,_,cleanup)=>{
         <span class="eyebrow">{{i?other.name:path.name}}</span>
         <h3>{{chosen(e)}}</h3>
         <p v-if="e.after.direction">方向 · {{e.after.direction}}</p>
+        <p v-if="e.after.life" class="phase">{{e.after.life.phase}} · 压力 {{e.after.life.stress}}</p>
         <small>{{e.context}}{{e.decision?(e.automatic?' · 人物决定':' · 我的选择'):''}}</small>
         <p>{{e.text}}</p>
         <small>{{e.reason}}</small>
@@ -99,6 +101,14 @@ watch(other,async(p,_,cleanup)=>{
     <div v-for="[key,title] in metrics" :key="key" class="numbers">
       <strong>{{pair[0].after[key]}}</strong><span>{{title}}</span><strong>{{pair[1].after[key]}}</strong>
     </div>
+    <template v-if="pair[0].after.life && pair[1].after.life">
+      <template v-for="[key,title] in resources" :key="key">
+        <div v-if="pair.every(e=>e.after.life![key]!=null) && (key!=='totalFamily'||path.life?.family)" class="numbers">
+          <strong>{{pair[0].after.life[key]!.toLocaleString('zh-CN')}}</strong><span>{{title}}</span>
+          <strong>{{pair[1].after.life[key]!.toLocaleString('zh-CN')}}</strong>
+        </div>
+      </template>
+    </template>
     <p class="note">时间、精力与生活留白各有取舍。后续遇到的选择可能随状态变化，两条经历的差别不全来自第一次改选。</p>
     <slot :other="other" :events="events" :index="index"/>
   </div>
@@ -118,7 +128,7 @@ watch(other,async(p,_,cleanup)=>{
 .comparison input[type=range]{appearance:auto;accent-color:var(--gold);margin:6px 0 12px;cursor:pointer}
 .side-by-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}
 .numbers{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;padding:8px 0;border-bottom:1px solid var(--line);color:var(--muted)}
-.numbers strong{color:#f6f4ef}
+.numbers strong{color:#f6f4ef;overflow-wrap:anywhere}.comparison .phase{color:var(--gold)}
 @media(max-width:600px){
  .side-by-side{gap:8px}
  .side-by-side .sheet{padding:12px;font-size:14px}

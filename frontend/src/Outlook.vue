@@ -7,14 +7,21 @@ import type {Origin} from './archive'
 
 type Range={min:number;median:number;max:number}
 type Totals={stages:number;hours:number;rests:number;setbacks:number;costs:number;meetings:number}
-type Summary=Record<keyof Totals,Range> & {distribution:Record<number,number>}
+type LifeSummary={spare:Range;family:Range;highStress:Range;balance:Range|null;phases:Record<string,number>}
+type Summary=Record<keyof Totals,Range> & {distribution:Record<number,number>;life:LifeSummary|null}
+type Difference={more:number;same:number;fewer:number}
+const ranked=(s:LifeSummary)=>Object.entries(s.phases).sort((a,b)=>b[1]-a[1])
+const format=(n:number)=>n.toLocaleString('zh-CN')
+const resources=[['spare','空闲小时'],['family','陪伴小时'],['highStress','高压月份'],['balance','期末余额（元）']] as const
 type Report={at:number;end:number;count:number;original:Summary;alternative:Summary
-  difference:{more:number;same:number;fewer:number}
+  difference:Difference;availableTime:Difference|null
   examples:{seed:number;original:Totals;alternative:Totals}[]}
 
 const props=defineProps<{path:Path;point:Moment;answer:string;origin:Origin;busy:boolean;space:number}>()
 const emit=defineEmits<{open:[alternative:Alternative,pair:boolean]}>()
 const report=ref<Report>()
+const difference=computed(()=>report.value?.availableTime ?? report.value?.difference)
+const sides=computed(()=>report.value ? [report.value.original.life,report.value.alternative.life].filter((s):s is LifeSummary=>!!s) : [])
 const loading=ref(false)
 const error=ref('')
 const stages=computed(()=>{
@@ -65,12 +72,37 @@ function open(seed:number,pair:boolean){
     <p v-if="error" class="error" role="alert">{{error}}</p>
     <div v-if="report" class="report">
       <div class="legend"><b>原选 · {{chosen(point)}}</b><b>改选 · {{alternative}}</b></div>
-      <div class="spread findings" role="status">
-        <span>改选后完成的阶段</span>
-        <span>较少 <strong>{{report.difference.fewer}}</strong> 组</span>
-        <span>相同 <strong>{{report.difference.same}}</strong> 组</span>
-        <span>较多 <strong>{{report.difference.more}}</strong> 组</span>
+      <div v-if="difference" class="spread findings" role="status">
+        <span>改选后{{report.availableTime?'留下的空闲时间':'完成的阶段'}}</span>
+        <span>较少 <strong>{{difference.fewer}}</strong> 组</span>
+        <span>相同 <strong>{{difference.same}}</strong> 组</span>
+        <span>较多 <strong>{{difference.more}}</strong> 组</span>
       </div>
+      <section v-if="sides.length" class="resources">
+        <h3>到了第 {{report.end}} 个月，各自走到了哪一步？</h3>
+        <div class="stage-grid">
+          <article v-for="(side,i) in sides" :key="i">
+            <small>{{i?'改选':'原选'}} · 最常见的进度</small>
+            <b>{{ranked(side)[0][0]}}</b>
+            <div class="meter"><i :style="{width:ranked(side)[0][1]/report.count*100+'%'}"></i></div>
+            <small>{{ranked(side)[0][1]}} / {{report.count}} 组</small>
+            <details v-if="ranked(side).length>1">
+              <summary>其他进度</summary>
+              <small v-for="[phase,count] in ranked(side).slice(1)" :key="phase">{{phase}} · {{count}} 组</small>
+            </details>
+          </article>
+        </div>
+        <small>从分岔月起统计，显示中位数与最小至最大值。压力达到 60 计作高压月。余额按已填金额逐月结算。</small>
+        <div class="values"><span>生活变化</span><b>原选</b><b>改选</b></div>
+        <template v-for="[key,label] in resources" :key="key">
+          <div v-if="sides[0][key] && (key!=='family'||path.life?.family)" class="values resource">
+            <span>{{label}}</span>
+            <span v-for="(s,i) in sides" :key="i">{{format(s[key]!.median)}}
+              <small>{{format(s[key]!.min)}} 至 {{format(s[key]!.max)}}</small>
+            </span>
+          </div>
+        </template>
+      </section>
       <div class="stage-grid">
         <div>
           <h3>分别完成了几个阶段？</h3>
@@ -97,7 +129,7 @@ function open(seed:number,pair:boolean){
         </div>
       </div>
       <h3>走进其中一次模拟</h3>
-      <small>按两边完成阶段数的差距，抽取中间和两端的例子，合并相同的汇总。打开后会新增时间线，原档不变。</small>
+      <small>按两边{{report.availableTime?'空闲时间':'完成阶段数'}}的差距，抽取中间和两端的例子，合并相同的汇总。打开后会新增时间线，原档不变。</small>
       <div v-for="(s,i) in report.examples" class="example" :key="s.seed">
         <b>样本 {{i+1}}</b>
         <div>
@@ -114,7 +146,16 @@ function open(seed:number,pair:boolean){
 </template>
 
 <style scoped>
-.outlook{margin-top:22px}
+.outlook{margin-top:22px;overflow-wrap:anywhere}
+.resources{margin-bottom:24px}
+.resources article{background:#131c35;padding:16px;border-radius:14px}
+.resources .stage-grid{margin:12px 0}
+.resources b,.resources small{display:block}
+.resources article b{margin-top:5px;font-size:16px}
+.meter{background:var(--line);height:6px;margin:12px 0;border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--gold)}
+article:nth-child(2) .meter i{background:#99d5cf}
+.resource{font-variant-numeric:tabular-nums}
 .outlook>p{max-width:780px}
 .outlook .primary{margin-top:22px}
 .legend,.example,.bar,.bars,.values{display:flex;gap:12px;align-items:center}
