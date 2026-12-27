@@ -365,7 +365,7 @@ test('没有 life 的 v4 存档沿用旧规则重放并继续',async t=>{
 })
 
 test('第三条路第 4 个月才切换，原选与改选共享际遇，三条路能完整重放',async t=>{
-  const {p,click,read,origin,widthOK}=await open(t,320)
+  const {p,click,read,origin,widthOK,download}=await open(t,320)
   await origin('我该考研还是找工作？')
   await click('全部跳过')
   await p.getByLabel('推演时长').selectOption('1')
@@ -405,6 +405,14 @@ test('第三条路第 4 个月才切换，原选与改选共享际遇，三条�
   await p.locator('.finish').waitFor()
   await p.locator('.life-panel').getByText(/月末余额 13,100 元/).waitFor()
   assert.deepEqual(await read(),saved)
+  await p.locator('.vault > summary').click()
+  const journal=(await download('下载当前推演手记')).toString()
+  assert.match(journal,/所处阶段 · 求职投递/)
+  assert.doesNotMatch(journal,/13,?100|月末余额/)
+  await click('问问未来')
+  await p.locator('.letters .body').getByText(/第 4 个月，我从/).waitFor()
+  await click('你为此付出了什么？')
+  await p.locator('.letters .body').getByText(/小时空闲/).waitFor()
   await click('如果当时')
   await p.getByLabel('回到哪次选择').selectOption('4')
   await click('改选并亲自继续')

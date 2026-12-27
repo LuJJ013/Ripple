@@ -68,7 +68,7 @@ function backup(row?:Snapshot){
         <button v-if="save && events?.length" @click="download('WhatIf-推演手记.txt',journal(save,events))">下载当前推演手记</button>
       </div>
       <input ref="file" type="file" accept=".json,application/json" aria-label="选择档案文件" hidden @change="upload">
-      <p v-if="events?.length">手记是可阅读的文字，含目标和经历。恢复进度请用 JSON。</p>
+      <p v-if="events?.length">手记含目标、经历和时间分配，省略收支试算。JSON 包含填写的金额和自述，可用来恢复进度。</p>
       <article v-for="row in list" :key="row.id">
         <strong>{{row.title}}</strong>
         <p>保留于 {{row.when}}</p>

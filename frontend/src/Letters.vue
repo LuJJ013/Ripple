@@ -121,6 +121,10 @@ onUnmounted(()=>controller?.abort())
             <summary>第 {{m}} 个月 · {{b.events[m-1].title}}</summary>
             <p>{{b.events[m-1].text}}</p>
             <small>{{b.events[m-1].reason}}</small>
+            <small v-if="b.events[m-1].after.life">
+              {{b.events[m-1].after.life!.phase}} · 当月投入 {{b.events[m-1].after.life!.usedHours}} 小时 ·
+              压力 {{b.events[m-1].after.life!.stress}} · 累计空闲 {{b.events[m-1].after.life!.totalSpare}} 小时
+            </small>
           </details>
         </article>
       </div>

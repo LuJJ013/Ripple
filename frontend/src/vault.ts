@@ -80,7 +80,7 @@ export function journal(saved:Save,events:Moment[]) {
   const end=events.at(-1)!.after
   const lines=['WhatIf · '+p.name,'这是一份虚构推演记录，不能预测真实结果。',title(saved),
     '推演起点 · '+p.start+'　计划 '+p.years+' 年',
-    '每周起始时间 '+p.conditions.weeklyHours+' 小时 · '+(p.conditions.allowCosts?'允许模拟开支':'不额外花钱')+
+    '每周起始时间 '+p.conditions.weeklyHours+' 小时 · '+(p.conditions.allowCosts?'允许使用模拟工具点数':'不使用模拟工具点数')+
       ' · '+(p.conditions.allowContacts?'可遇见虚构同伴':'不新增同伴')]
   if(p.fork) lines.push('从「'+p.fork.parent+'」第 '+p.fork.month+' 个月分出，'+p.fork.reason)
   lines.push('','完成 '+end.completed+' 个阶段 · 投入 '+end.hoursSpent+' 小时 · 停顿 '+end.restMonths+
@@ -89,6 +89,10 @@ export function journal(saved:Save,events:Moment[]) {
     lines.push('',e.date+' · 第 '+e.month+' 个月 · '+e.title,e.context)
     if(e.decision) lines.push((e.automatic?'人物决定':'我的选择')+' · '+chosen(e))
     lines.push(e.text,e.reason)
+    const life=e.after.life
+    if(life) lines.push('所处阶段 · '+life.phase+'　压力 '+life.stress+' / 100　熟练度 '+life.skill+' / 100',
+      '本月投入 '+life.usedHours+' 小时 · 空闲 '+life.spareHours+' 小时 · 通勤 '+life.commuteHours+' 小时'+
+      (p.life?.family?' · 陪伴 '+life.familyHours+' 小时':''))
     if(e.causeMonth) lines.push('关联 · 第 '+e.causeMonth+' 个月')
   }
   if(p.awaiting) lines.push('','下一次决定尚未作出。')
