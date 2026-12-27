@@ -6,6 +6,7 @@ import com.jjlu.whatif.simulation.Conditions;
 import com.jjlu.whatif.simulation.Simulation;
 import com.jjlu.whatif.simulation.PathEngine;
 import com.jjlu.whatif.simulation.Scenario;
+import com.jjlu.whatif.simulation.Directions;
 import com.jjlu.whatif.simulation.Outlook;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -23,12 +24,14 @@ public class SimulationController {
 
     public record Request(Origin origin, YearMonth start, Long seed, int through, Integer years) {}
 
-    public record Scenes(Scenario suggested, List<Scenario.Info> options) {}
+    public record Scenes(Scenario suggested, List<Scenario.Info> options, Map<Scenario, Directions> directions) {}
 
     @PostMapping("/v4/scenarios")
     public Scenes scenarios(@RequestBody Origin origin) {
         if (!origin.valid()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        return new Scenes(Scenario.suggest(origin), Arrays.stream(Scenario.values()).map(Scenario::info).toList());
+        var directions = new java.util.EnumMap<Scenario,Directions>(Scenario.class);
+        for (var scene : Scenario.values()) directions.put(scene, Directions.suggest(scene, origin));
+        return new Scenes(Scenario.suggest(origin), Arrays.stream(Scenario.values()).map(Scenario::info).toList(), directions);
     }
 
     public record PathRequest(Request journey, PathEngine.Plan plan, boolean manual) {}

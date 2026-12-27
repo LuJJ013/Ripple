@@ -6,6 +6,7 @@ import {maxYears} from './archive'
 import {usePlay} from './usePlay'
 import {summary} from './profile'
 import Playback from './Playback.vue'
+import DirectionEditor from './DirectionEditor.vue'
 import Crossroads from './Crossroads.vue'
 import Outlook from './Outlook.vue'
 import Parallel from './Parallel.vue'
@@ -15,13 +16,14 @@ import './game.css'
 
 const props=defineProps<{save:Save}>()
 const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[]}>()
-const {path,data,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
+const {path,data,directions,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
   playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s))
 const origin=props.save.origin
 const last=computed(()=>data.value?.events.at(-1))
 const subject=Array.from(origin.wish || origin.question || origin.present || '从眼下的一件小事开始')
 const focus=subject.length>48 ? subject.slice(0,48).join('')+'…' : subject.join('')
-const locked=computed(()=>busy.value || playing.value)
+const drafting=ref(false)
+const locked=computed(()=>busy.value || playing.value || drafting.value)
 const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
 const view=ref<'play'|'fork'|'parallel'>('play')
@@ -114,6 +116,7 @@ function drop(p:Path){
           <p v-if="origin.wish">{{origin.wish}}</p>
           <p v-if="origin.question">{{origin.question}}</p>
           <p v-if="save.profile && summary(save.profile)">确认的补充 · {{summary(save.profile)}}</p>
+          <p v-if="path?.directions">模拟方向 · {{path.directions.a.name}} / {{path.directions.b.name}}</p>
           <p v-if="path" class="note">开始时每周 {{path.conditions.weeklyHours}} 小时 · {{path.conditions.allowCosts?'允许额外开支':'不额外花钱'}} · {{path.conditions.allowContacts?'可结识虚构同伴':'不新增同伴'}}</p>
         </div>
       </details>
@@ -164,7 +167,7 @@ function drop(p:Path){
     </div>
 
     <div class="stage-grid" v-if="!path && scenes">
-      <fieldset class="sheet setup" :disabled="busy">
+      <fieldset class="sheet setup" :disabled="locked">
         <span class="eyebrow">01　这次想探索什么？</span>
         <div class="segments">
           <button v-for="o in scenes.options" :key="o.id" :aria-pressed="o.id===scenario"
@@ -173,8 +176,9 @@ function drop(p:Path){
         <p>{{scenes.options.find(o=>o.id===scenario)?.description}}</p>
         <p class="note" v-if="save.profile && summary(save.profile)">你确认的补充 · {{summary(save.profile)}}</p>
         <button class="link" @click="emit('profile')">{{save.profile?'修改补充信息':'补充起点信息'}}</button>
+        <DirectionEditor v-if="scenario" :scenes="scenes" :scene="scenario" :origin="origin" v-model="directions" @loading="drafting=$event"/>
       </fieldset>
-      <fieldset class="sheet setup" :disabled="busy">
+      <fieldset class="sheet setup" :disabled="locked">
         <span class="eyebrow">02　这次推演的条件</span>
         <p v-if="save.profile?.hours">你确认的时间 · 每周 {{save.profile.hours}} 小时</p>
         <label v-else>假设每周可投入

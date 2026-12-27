@@ -58,7 +58,7 @@ function open(seed:number,pair:boolean){
     <span class="eyebrow">同一个决定，也有不同的未来</span>
     <h2>换一组际遇，结果会变吗？</h2>
     <p>固定前 {{point.month-1}} 个月。从第 {{point.month}} 个月的决定开始，分别统计到第 {{path.years}} 年末。两边从下一月起遇到同一组外部变化，沿用当时的每周时间，后续由人物自动决定。</p>
-    <small>128 组是本机按游戏规则抽取的模拟样本，不代表现实概率。相同起点与月份可重复验证。</small>
+    <small>128 组是本机按游戏规则抽取的模拟样本，不代表现实概率。相同起点与月份可重复验证。不同方向的阶段内容和难度可能不同，数量不能衡量哪条路更好。</small>
     <button class="primary" v-if="!report" :disabled="busy||loading" @click="calculate">
       <ChartNoAxesColumn/>{{loading?'正在推演…':'对照 128 组际遇'}}
     </button>

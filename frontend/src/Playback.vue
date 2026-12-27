@@ -53,6 +53,7 @@ function label(m:Moment) {
           </div>
         </div>
         <h2>{{current.title}}</h2>
+        <p v-if="stats.direction" class="eyebrow">正在走 · {{stats.direction}}</p>
         <small>{{current.context}}</small>
         <p class="passage">{{current.text}}</p>
         <div class="evidence">
@@ -105,6 +106,7 @@ function label(m:Moment) {
       <div v-else class="sheet finish">
         <span class="eyebrow">走过 {{path.years}} 年 · 这条路的结尾</span>
         <h3>{{last.after.completed ? '跨过了 '+last.after.completed+' 个阶段' : '有些事还没等到结果'}}</h3>
+        <p v-if="last.after.direction">此刻的方向 · {{last.after.direction}}</p>
         <p>在 {{decisions.length}} 次选择里，你亲自决定了 {{decisions.filter(e=>!e.automatic).length}} 次。投入了 {{last.after.hoursSpent}} 小时，有 {{last.after.restMonths}} 个月暂时停了下来。</p>
         <p v-if="last.after.setbacks">有 {{last.after.setbacks}} 次没达到预期，留下的经验仍会影响接下来的尝试。</p>
         <p>还没走完的下一步是「{{last.after.target}}」。</p>

@@ -77,6 +77,7 @@ watch(other,async(p,_,cleanup)=>{
       <article v-for="(e,i) in pair" :key="i" class="sheet">
         <span class="eyebrow">{{i?other.name:path.name}}</span>
         <h3>{{chosen(e)}}</h3>
+        <p v-if="e.after.direction">方向 · {{e.after.direction}}</p>
         <small>{{e.context}}{{e.decision?(e.automatic?' · 人物决定':' · 我的选择'):''}}</small>
         <p>{{e.text}}</p>
         <small>{{e.reason}}</small>

@@ -1,6 +1,6 @@
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue'
 import {duration,newJourney,writeSave,type Save,type Conditions} from './archive'
-import {api,message,pathOf,replay,restorePath,type Path,type Result,type Scene,type Scenes} from './path'
+import {api,message,pathOf,replay,restorePath,validDirections,type Directions,type Path,type Result,type Scene,type Scenes} from './path'
 
 export function usePlay(read:()=>Save, update:(s:Save)=>void) {
   const path=computed(()=>pathOf(read()))
@@ -11,6 +11,7 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void) {
   const scenario=ref<Scene|undefined>(path.value?.scenario)
   const conditions=ref<Conditions>({weeklyHours:profile?.hours ?? 4,allowCosts:false,allowContacts:false,
     background:profile?.background,preference:profile?.preference})
+  const directions=ref<Directions>()
   const data=ref<Result>()
   const years=ref(duration(start))
   const automatic=ref(path.value?.automatic ?? false)
@@ -71,7 +72,8 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void) {
   }
   function fresh():Path {
     if(!scenario.value) throw new Error('请选择推演情景。')
-    return {id:crypto.randomUUID(),name:'最初的路',version:4,start:start.start,seed:start.seed,
+    if(directions.value && !validDirections(directions.value)) throw new Error('请填写两个不同的方向名称，检查是否有留空的活动或目标。')
+    return {directions:directions.value,id:crypto.randomUUID(),name:'最初的路',version:4,start:start.start,seed:start.seed,
       through:0,years:years.value,automatic:automatic.value,scenario:scenario.value,conditions:{...conditions.value},
       answers:{},changes:{},hours:{},awaiting:false}
   }
@@ -128,6 +130,6 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void) {
     pause()
     document.removeEventListener('visibilitychange',visibility)
   })
-  return {path,data,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
+  return {path,data,directions,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
     playing,busy,error,act,setup,advance,play,pause,settings,persist}
 }
