@@ -7,6 +7,7 @@ import Game from './Game.vue'
 import Vault from './Vault.vue'
 import Interview from './Interview.vue'
 import {summary,type Profile} from './profile'
+import {api,message,type Path,type Scenes} from './path'
 import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
 
 const fields = [
@@ -16,22 +17,44 @@ const fields = [
   ['question','心里的问号','最近在犹豫什么？']
 ] as const
 const saved=ref<Save>()
+const demo=ref<Save>()
 let readError=''
 try{saved.value=readSave()} catch{readError='无法读取档案，原有记录未被覆盖。'}
-const stage=ref<'write'|'edit'|'interview'|'story'>(saved.value?'story':'write')
+const stage=ref<'write'|'edit'|'interview'|'story'|'demo'>(saved.value?'story':'write')
 const activeGame=computed(()=>stage.value==='story' && saved.value && (!saved.value.journey?.through || saved.value.journey.version===4))
 const text=ref(saved.value?.text || '')
 const origin=ref<Origin>({...saved.value?.origin || empty()})
 const error=ref(readError), busy=ref(false), ai=ref(false)
 const date=computed(()=>saved.value?.date ?? '')
 const today=()=>new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'})
-const placeholder='我最近很想重新学钢琴，平时喜欢自己摸索，想知道能坚持多久。'
-const examples=[placeholder,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我读高中，想学编程，喜欢和人讨论。','我毕业二十年了，想转行。','我刚退休，想重新学会小时候喜欢的钢琴。']
+const placeholder='我想重新学钢琴。每周能留出 3 小时，能坚持下去吗？'
+const examples=['我在犹豫考研还是找工作？每周可以投入6小时。',placeholder,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我读高中，想学编程，喜欢和人讨论。','我毕业二十年了，想转行。','我刚退休，想重新学会小时候喜欢的钢琴。']
 let example=0
 function go(next:typeof stage.value){ error.value=''; stage.value=next }
 function restore(){
   if(!saved.value) return
   text.value=saved.value.text; origin.value={...saved.value.origin}; go('story')
+}
+async function tryDemo(){
+  if(busy.value) return
+  busy.value=true
+  error.value=''
+  try{
+    const sample={...empty(),wish:'想去海边生活一年',question:'搬到海边，还是把现在的生活过得不一样？'}
+    const info=await api<Scenes>('scenarios',sample)
+    const date=today()
+    const {start,seed}=newJourney(date)
+    const journey:Path={version:4,id:crypto.randomUUID(),name:'海边的一年',scenario:'MOVE',years:1,
+      start,seed,through:1,answers:{},hours:{},changes:{},awaiting:true,automatic:false,
+      conditions:{weeklyHours:5,allowContacts:false,allowCosts:false},directions:info.directions.MOVE}
+    demo.value={text:'',origin:sample,date,journey}
+    go('demo')
+  }catch(e){error.value=message(e)}
+  finally{busy.value=false}
+}
+function leaveDemo(){
+  demo.value=undefined
+  go('write')
 }
 async function extract(){
   if(busy.value || !text.value.trim()) return
@@ -79,12 +102,15 @@ function erase(){
 </script>
 
 <template>
-  <main :class="{playingPage:activeGame}">
-    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
+  <main :class="{playingPage:activeGame || stage==='demo'}">
+    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='demo'?'试玩':stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
     <section v-if="stage==='write'">
-      <div class="kicker">PROLOGUE &nbsp; 00</div>
-      <h1>如果，换一条路呢？</h1>
-      <p class="lead">从今天的你开始，给另一种人生写下第一行。</p>
+      <div class="kicker">WHAT IF　/　从此刻出发</div>
+      <h1 class="title">如果，换一条路呢？</h1>
+      <p class="lead">带着一个真实的犹豫，走过未来的 1 到 10 年。你可以回到同一次决定，把两种生活放在一起看。</p>
+      <button v-if="!saved" type="button" class="demo" :disabled="busy" @click="tryDemo">
+        <span>直接试玩 <b>海边的一年</b></span><span>无需填写 · 不存档 <ArrowRight/></span>
+      </button>
       <form @submit.prevent="extract">
         <div class="sheet">
           <label for="self">写写现在的你</label>
@@ -103,6 +129,7 @@ function erase(){
       </form>
       <Vault v-if="!saved && !readError" :disabled="busy"/>
     </section>
+    <Game v-else-if="stage==='demo' && demo" :save="demo" preview @update="demo=$event" @leave="leaveDemo"/>
     <section v-else-if="stage==='edit'">
       <div class="kicker">ORIGIN &nbsp; 00</div>
       <h1>这是现在的你吗？</h1>
@@ -140,6 +167,6 @@ function erase(){
       <Timeline :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase"/>
     </section>
     <p v-if="error" class="error" role="alert">{{error}}</p>
-    <footer><LockKeyhole/>档案仅保存在此浏览器 · 无需注册</footer>
+    <footer><LockKeyhole/>{{stage==='demo'?'试玩内容只在本页有效，退出或刷新即清除':'档案仅保存在此浏览器 · 无需注册'}}</footer>
   </main>
 </template>

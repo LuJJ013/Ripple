@@ -16,10 +16,10 @@ import {activate,fork,paths,type Alternative} from './branches'
 import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
 
-const props=defineProps<{save:Save}>()
-const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[]}>()
+const props=defineProps<{save:Save;preview?:boolean}>()
+const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[];leave:[]}>()
 const {path,data,directions,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
-  playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s))
+  playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s),props.preview)
 const origin=props.save.origin
 const last=computed(()=>data.value?.events.at(-1))
 const subject=Array.from(origin.wish || origin.question || origin.present || '从眼下的一件小事开始')
@@ -29,6 +29,11 @@ const locked=computed(()=>busy.value || playing.value || drafting.value)
 const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
 const view=ref<'play'|'fork'|'parallel'|'letters'>('play')
+const demoFirst=computed(()=>!!props.preview && through.value===1 && !!data.value?.pending)
+function decide(id:string){
+  if(demoFirst.value) return advance(12,id,undefined,true)
+  return advance(through.value+1,id)
+}
 const full=computed(()=>paths(props.save).length>=maxPaths)
 const tabs=ref<HTMLElement>()
 function go(tab:typeof view.value){
@@ -105,6 +110,10 @@ function drop(p:Path){
 
 <template>
   <section class="game">
+    <div class="spread sample-banner" v-if="preview">
+      <span>{{demoFirst?'试玩 · 选一条路，后续交给人物，直接看一年后。':'试玩 · 点「如果当时」就能走另一条路。离开即清除。'}}</span>
+      <button class="link" @click="emit('leave')">换成我的起点 →</button>
+    </div>
     <div class="spread heading">
       <div>
         <div class="kicker">{{path?path.name+'　/　第 '+Math.ceil(through/12)+' 年':'出发之前　/　'+save.date}}</div>
@@ -123,7 +132,7 @@ function drop(p:Path){
         </div>
       </details>
     </div>
-    <nav v-if="data" ref="tabs" class="segments tabs" aria-label="时间线视图">
+    <nav v-if="data && !demoFirst" ref="tabs" class="segments tabs" aria-label="时间线视图">
       <button :aria-pressed="view==='play'" :disabled="busy" @click="go('play')">当前推演</button>
       <button :aria-pressed="view==='fork'" :disabled="busy" @click="go('fork')">如果当时</button>
       <button :aria-pressed="view==='parallel'" :disabled="busy" @click="go('parallel')">平行时间线 · {{paths(save).length}}</button>
@@ -144,11 +153,11 @@ function drop(p:Path){
     <div v-if="data" class="progress">
       <div class="spread">
         <span>{{through}} / {{horizon}} 个月 <span v-if="origin.age">· 约 {{Number(origin.age)+Math.floor(through/12)}} 岁</span></span>
-        <span>{{done?'推演结束':data.pending?'等待选择':playing?'每 '+delay/1000+' 秒推进一月':'已自动保存'}}</span>
+        <span>{{done?'推演结束':data.pending?'等待选择':playing?'每 '+delay/1000+' 秒推进一月':preview?'试玩中':'已自动保存'}}</span>
       </div>
       <progress :value="through" :max="horizon" aria-label="推演进度"/>
     </div>
-    <div class="toolbar" v-if="data || scenes">
+    <div class="toolbar" v-if="!demoFirst && (data || scenes)">
       <label>推演时长
         <select :value="years" :disabled="locked" @change="settings($event,'years')">
           <option v-for="n in maxYears" :value="n" :key="n" :disabled="n*12<through">{{n}} 年</option>
@@ -202,7 +211,7 @@ function drop(p:Path){
       </fieldset>
     </div>
     <Playback v-if="data && path" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
-        @answer="advance(through+1,$event)" @step="advance" @play="play" @pause="pause">
+        @answer="decide" @step="advance" @play="play" @pause="pause">
       <template #finish>
         <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
         <button class="link" @click="go('letters')">读一封来自未来的信</button>
@@ -222,8 +231,8 @@ function drop(p:Path){
     </Playback>
     </template>
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
-    <Vault :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
-    <div class="actions manage">
+    <Vault v-if="!preview" :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
+    <div v-if="!preview" class="actions manage">
       <button :disabled="locked" @click="emit('edit')">修改起点</button>
       <button :disabled="locked" @click="emit('erase')">删除档案</button>
     </div>

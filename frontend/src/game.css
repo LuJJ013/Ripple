@@ -9,6 +9,7 @@ body:has(.playingPage)::after{background:linear-gradient(105deg,#10162b 12%,#101
 .game .spread{justify-content:space-between}
 .game .tabs{border-bottom:1px solid var(--line);padding-bottom:14px;margin:8px 0 18px}
 .game .tabs button{border-radius:24px}
+.game .sample-banner{gap:4px 18px;flex-wrap:wrap;margin-bottom:18px;padding:10px 15px;border:1px solid #ffe2b147;background:#ffd39e10;border-radius:14px;font-size:14px}
 .game .heading{align-items:flex-start;margin-bottom:20px;gap:28px}
 .game .heading>div{min-width:0}
 .game .profile-card{flex:none;max-width:42%;text-align:right}
@@ -28,7 +29,7 @@ body:has(.playingPage)::after{background:linear-gradient(105deg,#10162b 12%,#101
 .game button:focus-visible,.game summary:focus-visible,.game select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .game .setup label{margin:20px 0;color:#f6f4ef}
 .game .link{color:var(--gold);text-align:left;font-size:14px}
-.game .progress{color:var(--muted);font-size:13px}
+.game .progress{color:var(--muted);font-size:13px;margin-bottom:16px}
 .game progress{appearance:none;width:100%;display:block;height:4px;border:none;border-radius:10px;overflow:hidden;background:#39415c;margin-top:8px}
 .game progress::-webkit-progress-bar{background:#39415c}
 .game progress::-webkit-progress-value{background:var(--gold)}
