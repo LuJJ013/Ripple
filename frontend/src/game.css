@@ -7,6 +7,8 @@ body:has(.playingPage)::after{background:linear-gradient(105deg,#10162b 12%,#101
 .game .kicker{margin-bottom:8px}
 .game .spread,.game .toolbar,.game .pager,.game .metrics,.game .metrics span,.game .segments,.game label,.disclaimer{display:flex;align-items:center;gap:10px}
 .game .spread{justify-content:space-between}
+.game .tabs{border-bottom:1px solid var(--line);padding-bottom:14px;margin:8px 0 18px}
+.game .tabs button{border-radius:24px}
 .game .heading{align-items:flex-start;margin-bottom:20px;gap:28px}
 .game .heading>div{min-width:0}
 .game .profile-card{flex:none;max-width:42%;text-align:right}

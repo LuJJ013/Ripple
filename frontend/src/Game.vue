@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import {computed,ref,watch} from 'vue'
+import {computed,ref,watch,nextTick} from 'vue'
 import {ArrowRight,GitFork} from '@lucide/vue'
 import type {Save} from './archive'
 import {maxYears} from './archive'
 import {usePlay} from './usePlay'
 import {summary} from './profile'
 import Playback from './Playback.vue'
+import Crossroads from './Crossroads.vue'
+import Outlook from './Outlook.vue'
+import Parallel from './Parallel.vue'
+import {activate,fork,paths,type Alternative} from './branches'
+import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
 
 const props=defineProps<{save:Save}>()
 const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[]}>()
 const {path,data,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
-  playing,busy,error,setup,advance,play,pause,settings}=usePlay(()=>props.save,s=>emit('update',s))
+  playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s))
 const origin=props.save.origin
 const last=computed(()=>data.value?.events.at(-1))
 const subject=Array.from(origin.wish || origin.question || origin.present || '从眼下的一件小事开始')
@@ -19,6 +24,79 @@ const focus=subject.length>48 ? subject.slice(0,48).join('')+'…' : subject.joi
 const locked=computed(()=>busy.value || playing.value)
 const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
+const view=ref<'play'|'fork'|'parallel'>('play')
+const full=computed(()=>paths(props.save).length>=maxPaths)
+const tabs=ref<HTMLElement>()
+function go(tab:typeof view.value){
+  if(busy.value) return
+  pause()
+  error.value=''
+  view.value=tab
+  nextTick(()=>tabs.value?.scrollIntoView({block:'nearest'}))
+}
+function show(p:Path,tab:typeof view.value){
+  scenario.value=p.scenario
+  years.value=p.years
+  automatic.value=p.automatic
+  view.value=tab
+  nextTick(()=>tabs.value?.scrollIntoView({block:'nearest'}))
+}
+function createBranch(choice:Alternative){
+  act(async signal=>{
+    const before=props.save
+    const next=fork(before,choice)
+    const result=await replay(origin,next.path,next.target,false,signal)
+    if(signal.aborted) return
+    persist(before,activate(before,result.path))
+    data.value=result.data
+    show(result.path,choice.mode==='manual'?'play':'parallel')
+  })
+}
+function openSample(choice:Alternative,pair:boolean,answer:string){
+  if(!pair) return createBranch(choice)
+  act(async signal=>{
+    const before=props.save
+    const a=fork(before,choice)
+    const b=fork(before,{...choice,answer})
+    const names=paths(before).map(p=>p.name)
+    let n=1
+    while(names.some(name=>name.startsWith('对照 '+n+' ·'))) n++
+    a.path.name='对照 '+n+' · 原选'
+    b.path.name='对照 '+n+' · 改选'
+    const [left,right]=await Promise.all([a,b].map(p=>replay(origin,p.path,p.target,false,signal)))
+    if(signal.aborted) return
+    persist(before,activate(activate(before,right.path),left.path))
+    data.value=left.data
+    show(left.path,'parallel')
+  })
+}
+function switchPath(p:Path){
+  act(async signal=>{
+    const before=props.save
+    const restored=await restorePath(origin,p,signal)
+    if(signal.aborted) return
+    persist(before,activate(before,p))
+    data.value=restored
+    show(p,'play')
+  })
+}
+function rename(name:string){
+  const before=props.save
+  if(!path.value || !name || name.length>40) return
+  if(paths(before).some(p=>p.name===name)){error.value='请换一个没有用过的名字。';return}
+  try{
+    persist(before,{...before,journey:{...path.value,name}})
+    error.value=''
+  }catch(e){error.value=message(e)}
+}
+function drop(p:Path){
+  if(!confirm('删除「'+p.name+'」？只删除这一条，不会影响其他时间线。')) return
+  const before=props.save
+  try{
+    persist(before,{...before,others:before.others?.filter(o=>o.id!==p.id)})
+    error.value=''
+  }catch(e){error.value=message(e)}
+}
 </script>
 
 <template>
@@ -40,9 +118,22 @@ watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
         </div>
       </details>
     </div>
+    <nav v-if="data" ref="tabs" class="segments tabs" aria-label="时间线视图">
+      <button :aria-pressed="view==='play'" :disabled="busy" @click="go('play')">当前推演</button>
+      <button :aria-pressed="view==='fork'" :disabled="busy" @click="go('fork')">如果当时</button>
+      <button :aria-pressed="view==='parallel'" :disabled="busy" @click="go('parallel')">平行时间线 · {{paths(save).length}}</button>
+    </nav>
     <p v-if="error" class="error" role="alert">{{error}}</p>
     <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
     <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
+    <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events"
+      :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
+      <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
+        :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
+    </Crossroads>
+    <Parallel v-else-if="view==='parallel' && path && data" :path="path" :save="save" :events="data.events"
+      :busy="busy" @activate="switchPath" @drop="drop" @rename="rename" @fork="go('fork')"/>
+    <template v-else>
     <div v-if="data" class="progress">
       <div class="spread">
         <span>{{through}} / {{horizon}} 个月 <span v-if="origin.age">· 约 {{Number(origin.age)+Math.floor(through/12)}} 岁</span></span>
@@ -102,8 +193,11 @@ watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
         <button class="line-button" v-if="automatic && years>1" @click="advance(horizon)">自动推演到终点 <ArrowRight/></button>
       </fieldset>
     </div>
-    <Playback v-if="data && path" :path="path" :data="data" :playing="playing" :busy="busy"
+    <Playback v-if="data && path" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="advance(through+1,$event)" @step="advance" @play="play" @pause="pause">
+      <template #finish>
+        <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
+      </template>
       <template #extra>
         <details class="intervene" v-if="!done && !data.pending" @toggle="($event.target as HTMLDetailsElement).open && pause()">
           <summary>下个月起，时间安排变了</summary>
@@ -117,6 +211,7 @@ watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
         </details>
       </template>
     </Playback>
+    </template>
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
     <div class="actions manage">
       <button :disabled="locked" @click="emit('edit')">修改起点</button>
