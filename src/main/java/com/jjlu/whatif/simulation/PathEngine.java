@@ -24,6 +24,8 @@ public final class PathEngine {
         public Plan {
             if (scenario == null || conditions == null || answers == null || changes == null || hours == null)
                 throw new IllegalArgumentException("incomplete plan");
+            if (life!=null && life.trial() && directions==null)
+                throw new IllegalArgumentException("trial needs two routes");
             answers = Map.copyOf(answers);
             changes = Map.copyOf(changes);
             hours = Map.copyOf(hours);
@@ -137,14 +139,16 @@ public final class PathEngine {
             draw = Month.draw(seed, m);
             int weeks=draw.weather==BUSY?2:draw.weather==SHIFT?3:4;
             available=living==null?weekly*weeks:living.begin(weekly,weeks);
-            if (waiting || m < nextChoice || m % 12 == 11 || m % 12 == 0 || energy < 2) return null;
+            // 首次选路在第 2 月。试行两个月后可以提前复议，此前尚未开放检验。
+            boolean reviewTrial = living!=null && plan.life().trial() && m==4;
+            if (waiting || (!reviewTrial && m < nextChoice) || m % 12 == 11 || m % 12 == 0 || energy < 2) return null;
 
-            if (plan.directions()!=null && (direction==null || m%12==1)) {
+            if (plan.directions()!=null && (direction==null || m%12==1 || reviewTrial)) {
                 var a=plan.directions().a();
                 var b=plan.directions().b();
                 return new Decision(m,draw.weather.text,
                         direction==null ? "这段时间，你想先走哪条路？" :
-                                "新的一年，要继续「"+direction.name()+"」，还是换个方向？" +
+                                (reviewTrial?"两个月的试行期到了，要继续「":"新的一年，要继续「")+direction.name()+"」，还是换个方向？" +
                                         (living==null?"换方向后保留过往经历，重新积累准备度。":"每条路保留自己的进展，精力和生活压力会一起带过去。"),
                         List.of(new Option("A",a.name(),a.tradeoff()),new Option("B",b.name(),b.tradeoff())));
             }

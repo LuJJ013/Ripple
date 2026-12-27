@@ -18,10 +18,10 @@ public final class Outlook {
     public record Totals(int stages, int hours, int rests, int setbacks, int costs, int meetings, Resources life) {}
     public record Summary(Map<Integer,Integer> distribution, Range hours, Range rests, Range stages,
                           Range setbacks, Range costs, Range meetings, LifeSummary life) {}
-    public record Pair(long seed, Totals original, Totals alternative) {}
+    public record Pair(long seed, Totals original, Totals alternative, Totals trial) {}
     public record Difference(int fewer, int same, int more) {}
     public record Report(int at, int end, int count, Summary original, Summary alternative,
-                         Difference difference, Difference availableTime, List<Pair> examples) {}
+                         Difference difference, Difference availableTime, Summary trial, List<Pair> examples) {}
 
     private final PathEngine engine = new PathEngine();
 
@@ -31,7 +31,9 @@ public final class Outlook {
             throw new IllegalArgumentException("need completed history and time remaining");
         var moment = history.events().get(at - 1);
         var other = alternative == null ? null : replace(plan, moment, alternative);
-        // 两条路径都从分岔月开始统计，包含决定本身付出的代价。
+        var trial = other!=null && at==2 && plan.life()!=null && !plan.life().trial() && plan.directions()!=null
+                ? trial(plan,alternative) : null;
+        // 所有路径都从分岔月开始统计，包含决定本身付出的代价。
         var before = at == 1 ? new State(6,0,0,0,0,0,0,0,plan.conditions().weeklyHours(),"",null,null)
                 : history.events().get(at - 2).after();
         var draws = new SplittableRandom(journey.seed() ^ (at * 0xD1B54A32D192ED03L));
@@ -50,13 +52,23 @@ public final class Outlook {
                 if (b.life.spare < a.life.spare) tighter++;
                 if (b.life.spare > a.life.spare) freer++;
             }
-            samples.add(new Pair(seed, a, b));
+            var c = trial==null ? null : extend(journey, trial, at, years, seed, before);
+            samples.add(new Pair(seed, a, b, c));
         }
         return new Report(at, history.horizon(), SIZE, summarize(samples.stream().map(Pair::original).toList()),
                 other == null ? null : summarize(samples.stream().map(Pair::alternative).toList()),
                 other == null ? null : new Difference(fewer, SIZE-fewer-more, more),
                 other == null || plan.life()==null ? null : new Difference(tighter,SIZE-tighter-freer,freer),
+                trial==null ? null : summarize(samples.stream().map(Pair::trial).toList()),
                 representatives(samples));
+    }
+
+    // 保留第 2 月的决定及其真实代价，第 4 月改选，之后与另外两条路同样托管。
+    private Plan trial(Plan plan, String alternative) {
+        var answers = new HashMap<>(plan.answers());
+        answers.put(4,alternative);
+        return new Plan(plan.scenario(),plan.conditions(),answers,plan.changes(),plan.hours(),
+                plan.directions(),plan.life().withTrial());
     }
 
     private Plan replace(Plan plan, Moment moment, String alternative) {
@@ -125,7 +137,7 @@ public final class Outlook {
         var examples = new ArrayList<Pair>();
         for (int index : new int[]{SIZE/2,0,SIZE-1}) {
             var p = sorted.get(index);
-            if (examples.stream().noneMatch(e -> e.original.equals(p.original) && Objects.equals(e.alternative,p.alternative)))
+            if (examples.stream().noneMatch(e -> e.original.equals(p.original) && Objects.equals(e.alternative,p.alternative) && Objects.equals(e.trial,p.trial)))
                 examples.add(p);
         }
         return List.copyOf(examples);

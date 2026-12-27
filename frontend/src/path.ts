@@ -7,7 +7,7 @@ export type Route = {name:string;pace:'FOCUSED'|'FLEXIBLE';tasks:string[];goals:
 export type Directions={a:Route;b:Route}
 export type Scenes = {suggested:Scene;directions:Record<Scene,Directions>; options:{id:Scene;name:string;description:string}[]}
 export type Fork = {parent:string; month:number; reason:string}
-export type LifeConfig={a:Scene;b:Scene;savings?:number;income?:number;expenses?:number;commute?:number;family?:boolean;reserveHours?:number;extraA?:number;extraB?:number}
+export type LifeConfig={trial?:boolean;a:Scene;b:Scene;savings?:number;income?:number;expenses?:number;commute?:number;family?:boolean;reserveHours?:number;extraA?:number;extraB?:number}
 export type LifeDetail={scene:Scene|null;phase:string;memory:string;memoryMonth:number;skill:number;stress:number;balance:number|null;familyHours:number;spareHours:number;income:number|null;usedHours:number;commuteHours:number;shortage:number;totalSpare:number;totalFamily:number;highStressMonths:number}
 export type Path = {
   life?:LifeConfig
@@ -45,13 +45,14 @@ export function validDirections(d:Directions):boolean {
 }
 export function validLife(c:LifeConfig):boolean {
   return !!c && scenarios.includes(c.a) && scenarios.includes(c.b) &&
+    (c.trial===undefined || typeof c.trial==='boolean') &&
     (c.family===undefined || typeof c.family==='boolean') &&
     [c.commute,c.reserveHours].every(n=>n===undefined || between(n,0,40)) &&
     [c.savings,c.income,c.expenses,c.extraA,c.extraB].every(n=>n===undefined || between(n,0,10000000))
 }
 export function validPath(p:Path):boolean {
   const c=p?.conditions, f=p?.fork
-  return p?.version===4 && (p.life===undefined || validLife(p.life)) && labelOK(p.id,50) && labelOK(p.name,40) &&
+  return p?.version===4 && (p.life===undefined || (validLife(p.life) && (!p.life.trial || !!p.directions))) && labelOK(p.id,50) && labelOK(p.name,40) &&
     /^\d{4}-(0[1-9]|1[0-2])$/.test(p.start) && between(+p.start.slice(0,4),1,9999-p.years) &&
     seedOK(p.seed) && between(p.years,1,10) && between(p.through,1,p.years*12) &&
     typeof p.automatic==='boolean' && typeof p.awaiting==='boolean' && (!p.awaiting || p.through<p.years*12) &&

@@ -4,7 +4,7 @@ import {chosen,maxPaths,pathOf,type Moment,type Path} from './path'
 export type Alternative = {
   point:Moment
   answer:string
-  mode:'manual'|'matched'|'sample'
+  mode:'manual'|'matched'|'sample'|'trial'
   seed?:number
 }
 export const upto = <T>(log:Record<number,T>,at:number):Record<number,T> =>
@@ -30,7 +30,8 @@ export function fork(save:Save,choice:Alternative) {
   const at=point.month
   const option=point.decision?.options.find(o=>o.id===answer)
   if(!option || (answer===point.selected && mode!=='sample')) throw new Error('请选择另一种行动。')
-  const sample=mode==='sample'
+  const trial=mode==='trial'
+  const sample=mode==='sample'||trial
   const target=sample ? source.years*12 : mode==='matched' ? source.through : at
   const p=prefix(source,at)
   // 同期对照保留原有外部安排。手动改选只走到决定当月，样本则从次月换一组际遇。
@@ -42,15 +43,20 @@ export function fork(save:Save,choice:Alternative) {
     if(seed===undefined || at>=target) throw new Error('这个样本无法继续重放。')
     p.changes[at+1]=seed
   }
-  if(point.selected!==answer) p.answers[at]=answer
-  const label=sample?'另一种际遇':'另一种选择'
+  if(trial){
+    if(at!==2 || !p.directions || !p.life || p.life.trial) throw new Error('请选择最初的双方向决定。')
+    p.life={...p.life,trial:true}
+    p.answers[4]=answer
+  }else if(point.selected!==answer) p.answers[at]=answer
+  const label=trial?'先试两个月':sample?'另一种际遇':'另一种选择'
   const all=paths(save)
   let number=1
   while(all.some(p=>p.name===label+' '+number)) number++
   p.id=crypto.randomUUID()
   p.name=label+' '+number
   p.automatic=false
-  p.fork={parent:source.name,month:at,reason:(sample?'另抽际遇 · ':'')+
+  p.fork={parent:source.name,month:at,reason:trial?
+    '先走「'+chosen(point)+'」，第 4 个月换到「'+option.label+'」 · 另抽际遇':(sample?'另抽际遇 · ':'')+
     (point.selected===answer?'仍然选择「'+chosen(point)+'」':'改为「'+option.label+'」')}
   return {path:p,target}
 }

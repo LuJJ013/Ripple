@@ -68,18 +68,22 @@ function openSample(choice:Alternative,pair:boolean,answer:string){
   if(!pair) return createBranch(choice)
   act(async signal=>{
     const before=props.save
-    const a=fork(before,choice)
-    const b=fork(before,{...choice,answer})
+    const third=choice.mode==='trial' ? fork(before,choice) : undefined
+    const a=fork(before,third?{...choice,mode:'sample',answer:choice.point.selected!}:choice)
+    const b=fork(before,{...choice,mode:'sample',answer})
     const names=paths(before).map(p=>p.name)
     let n=1
     while(names.some(name=>name.startsWith('对照 '+n+' ·'))) n++
     a.path.name='对照 '+n+' · 原选'
     b.path.name='对照 '+n+' · 改选'
-    const [left,right]=await Promise.all([a,b].map(p=>replay(origin,p.path,p.target,false,signal)))
+    if(third) third.path.name='对照 '+n+' · 先试再换'
+    const [left,right,trial]=await Promise.all((third?[a,b,third]:[a,b]).map(p=>replay(origin,p.path,p.target,false,signal)))
     if(signal.aborted) return
-    persist(before,activate(activate(before,right.path),left.path))
-    data.value=left.data
-    show(left.path,'parallel')
+    const two=activate(activate(before,right.path),left.path)
+    persist(before,trial?activate(two,trial.path):two)
+    const current=trial ?? left
+    data.value=current.data
+    show(current.path,'parallel')
   })
 }
 function switchPath(p:Path){

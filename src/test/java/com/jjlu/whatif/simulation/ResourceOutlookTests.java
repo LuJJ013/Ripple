@@ -42,6 +42,35 @@ class ResourceOutlookTests {
         }
     }
 
+    @Test void trialSpendsTwoMonthsOnTheFirstChoiceAndReplaysTheSwitch() {
+        for (String first : new String[]{"A","B","AUTO"}) {
+            String next=first.equals("B")?"A":"B";
+            var report=outlook.compare(start,plan(first,config),2,1,next);
+            assertNotNull(report.trial());
+            assertEquals(128,report.trial().life().phases().values().stream().mapToInt(i->i).sum());
+            long a=first.equals("B")?600:200;
+            assertEquals(2000+700+2*a+9*(800-a),report.trial().life().balance().median());
+            for (var pair:report.examples()) {
+                var seeds=Map.of(3,pair.seed());
+                var p=new Plan(STUDY,rules,Map.of(2,first,4,next),seeds,Map.of(),routes,config.withTrial());
+                var base=new Plan(STUDY,rules,Map.of(2,first),seeds,Map.of(),routes,config);
+                var engine=new PathEngine();
+                var history=engine.play(start,p,12,1,false);
+                var events=history.events();
+                assertEquals(engine.play(start,base,3,1,false).events(),events.subList(0,3));
+                assertEquals(next,events.get(3).selected());
+                assertEquals(0,events.get(3).after().life().memoryMonth());
+                assertEquals(pair.trial().hours(),events.get(11).after().hoursSpent()-events.get(0).after().hoursSpent());
+                assertEquals(pair.trial().life().balance(),events.get(11).after().life().balance());
+                var saved=new Plan(STUDY,rules,history.answers(),seeds,Map.of(),routes,config.withTrial());
+                assertEquals(history,engine.play(start,saved,12,1,true));
+                assertNull(outlook.compare(start,p,4,1,events.get(1).selected()).trial());
+            }
+        }
+        assertNull(outlook.compare(start,plan("A",null),2,1,"B").trial());
+        assertThrows(IllegalArgumentException.class,()->new Plan(STUDY,rules,Map.of(),Map.of(),Map.of(),null,config.withTrial()));
+    }
+
     @Test void moneyIsOptionalAndLongRangesDoNotOverflow() {
         var partial = new LifeConfig(STUDY,WORK,null,0,0,null,false,null,null,null);
         var report = outlook.compare(start,plan("A",partial),2,1,"B");

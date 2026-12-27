@@ -8,6 +8,7 @@ import type {Origin} from './archive'
 type Range={min:number;median:number;max:number}
 type Totals={stages:number;hours:number;rests:number;setbacks:number;costs:number;meetings:number}
 type LifeSummary={spare:Range;family:Range;highStress:Range;balance:Range|null;phases:Record<string,number>}
+type Sample=Totals & {life:{phase:string;spare:number;highStress:number;balance:number|null}|null}
 type Summary=Record<keyof Totals,Range> & {distribution:Record<number,number>;life:LifeSummary|null}
 type Difference={more:number;same:number;fewer:number}
 const ranked=(s:LifeSummary)=>Object.entries(s.phases).sort((a,b)=>b[1]-a[1])
@@ -15,7 +16,7 @@ const format=(n:number)=>n.toLocaleString('zh-CN')
 const resources=[['spare','空闲小时'],['family','陪伴小时'],['highStress','高压月份'],['balance','期末余额（元）']] as const
 type Report={at:number;end:number;count:number;original:Summary;alternative:Summary
   difference:Difference;availableTime:Difference|null
-  examples:{seed:number;original:Totals;alternative:Totals}[]}
+  trial:Summary|null;examples:{seed:number;original:Sample;alternative:Sample;trial:Sample|null}[]}
 
 const props=defineProps<{path:Path;point:Moment;answer:string;origin:Origin;busy:boolean;space:number}>()
 const emit=defineEmits<{open:[alternative:Alternative,pair:boolean]}>()
@@ -54,6 +55,9 @@ async function calculate(){
   }catch(e){
     if(!signal.aborted) error.value=message(e)
   }finally{if(!signal.aborted) loading.value=false}
+}
+function trial(seed:number,all=false){
+  emit('open',{point:props.point,answer:props.answer,mode:'trial',seed},all)
 }
 function open(seed:number,pair:boolean){
   emit('open',{point:props.point,answer:props.point.selected!,mode:'sample',seed},pair)
@@ -128,18 +132,41 @@ function open(seed:number,pair:boolean){
           </div>
         </div>
       </div>
+      <section class="trial" v-if="report.trial?.life">
+        <span class="eyebrow">第三条路 · 先试两个月</span>
+        <h3>先走「{{chosen(point)}}」，第 4 个月转向「{{alternative}}」</h3>
+        <p>把第 2、3 个月留给原选。换方向时，已花的时间和钱不会退回，压力也会跟着你。此后由人物继续选择。</p>
+        <small>三条路遇到同一批外部变化。下面是 128 组模拟各自的中位数。</small>
+        <div class="triple"><span>从第 2 月起</span><b>原选</b><b>改选</b><b>先试再换</b></div>
+        <div class="triple"><span>投入小时</span>
+          <span v-for="(s,i) in [report.original,report.alternative,report.trial]" :key="i">{{format(s.hours.median)}}</span>
+        </div>
+        <template v-for="[key,label] in resources" :key="key">
+          <div v-if="report.trial.life[key] && key!=='family'" class="triple">
+            <span>{{label}}</span>
+            <span v-for="(s,i) in [report.original,report.alternative,report.trial]" :key="i">{{format(s.life![key]!.median)}}</span>
+          </div>
+        </template>
+        <p>先试再换后，最多的 {{ranked(report.trial.life)[0][1]}} 组走到了「{{ranked(report.trial.life)[0][0]}}」。</p>
+        <small>下方每个样本都能打开第三条路。保留三条路会同时存下这组际遇的原选、改选与先试再换，方便逐月对照。</small>
+      </section>
       <h3>走进其中一次模拟</h3>
       <small>按两边{{report.availableTime?'空闲时间':'完成阶段数'}}的差距，抽取中间和两端的例子，合并相同的汇总。打开后会新增时间线，原档不变。</small>
       <div v-for="(s,i) in report.examples" class="example" :key="s.seed">
         <b>样本 {{i+1}}</b>
         <div>
-          <span v-for="(t,j) in [s.original,s.alternative]" :key="j">{{j?'改选':'原选'}} · {{t.stages}} 阶段 · {{t.hours}} 小时 · {{t.rests}} 个月停顿</span>
+          <span v-for="(t,j) in (s.trial?[s.original,s.alternative,s.trial]:[s.original,s.alternative])" :key="j">
+            {{['原选','改选','先试再换'][j]}} · {{t.life?.phase ?? t.stages+' 阶段'}} · {{t.hours}} 小时 · {{t.rests}} 个月停顿
+          </span>
         </div>
         <div>
           <button :disabled="busy||space<1" @click="open(s.seed,false)">只换际遇</button>
+          <button v-if="s.trial" class="trial-action" :disabled="busy||space<1" @click="trial(s.seed)">打开第三条路</button>
+          <button v-if="s.trial" class="trial-action" :disabled="busy||space<3" @click="trial(s.seed,true)">保留这组三条路</button>
           <button class="link" :disabled="busy||space<2" @click="open(s.seed,true)">打开这组对照 →</button>
         </div>
       </div>
+      <small v-if="report.trial && space<3">同时保留三条路需要 3 个空位。</small>
       <p v-if="space<2" class="note">剩余 {{space}} 个位置，打开一组对照需要两个位置。可到「平行时间线」整理。</p>
     </div>
   </article>
@@ -176,6 +203,15 @@ b{font-size:14px;font-weight:500}
 .values>span:first-child{text-align:left}
 .example{margin-top:12px;justify-content:space-between;flex-wrap:wrap}
 .example span{display:block}
-.example>div:last-child{display:flex;gap:14px}
+.example>div:last-child{display:flex;gap:14px;flex-wrap:wrap}
+.trial{background:linear-gradient(115deg,#1f2745,#27223f);padding:clamp(12px,3vw,26px);border-radius:16px;margin:22px 0}
+.trial p{font-size:15px}
+.triple{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:4px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;text-align:center}
+.triple:first-of-type{margin-top:14px}
+.triple span:first-child{text-align:left}
+.triple b:nth-child(2){color:var(--gold)}
+.triple b:nth-child(3),.example span:nth-child(2){color:#99d5cf}
+.triple :last-child,.trial-action,.example span:nth-child(3){color:#d4b7ff}
+@media(max-width:430px){.triple,.triple b{font-size:12px}}
 @media(max-width:600px){.values{gap:3px}.values small{font-size:12px}.outlook .spread{font-size:13px}.findings span:first-child{width:100%}}
 </style>
