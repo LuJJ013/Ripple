@@ -131,6 +131,20 @@ public class OriginController {
         }
     }
 
+    @PostMapping(value="/action",consumes=MediaType.APPLICATION_JSON_VALUE)
+    public ActionDraft.Proposal action(@RequestBody ActionDraft.Request request) {
+        if (request==null || !request.valid()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        if (!request.ai() || key.isBlank() || !request.shareable()) return ActionDraft.local(request);
+        try {
+            // 与前端预览一致，仅传本次选择、最近两个月的标题与用户主动写下的想法。
+            String data=json.writeValueAsString(Map.of("decision",request.decision(),
+                    "recent",request.recent(),"text",request.text()));
+            return ActionDraft.adapt(request,complete(ActionDraft.PROMPT,data));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | ResponseStatusException ex) {
+            return ActionDraft.local(request);
+        }
+    }
+
     private Origin askModel(String text) {
         String prompt = """
                 将用户自述整理成 JSON 对象，只有四个字符串字段。age 为本人当前年龄数字，
