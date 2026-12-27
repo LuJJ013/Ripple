@@ -4,12 +4,16 @@ import com.jjlu.whatif.simulation.Origin;
 import com.jjlu.whatif.simulation.LifeEngine;
 import com.jjlu.whatif.simulation.Conditions;
 import com.jjlu.whatif.simulation.Simulation;
+import com.jjlu.whatif.simulation.PathEngine;
+import com.jjlu.whatif.simulation.Scenario;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.YearMonth;
 import java.util.Map;
+import java.util.Arrays;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/simulation")
@@ -17,6 +21,29 @@ public class SimulationController {
     private final Simulation engine = new Simulation();
 
     public record Request(Origin origin, YearMonth start, Long seed, int through, Integer years) {}
+
+    public record Scenes(Scenario suggested, List<Scenario.Info> options) {}
+
+    @PostMapping("/v4/scenarios")
+    public Scenes scenarios(@RequestBody Origin origin) {
+        if (!origin.valid()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return new Scenes(Scenario.suggest(origin), Arrays.stream(Scenario.values()).map(Scenario::info).toList());
+    }
+
+    public record PathRequest(Request journey, PathEngine.Plan plan, boolean manual) {}
+
+    @PostMapping("/v4/play")
+    public PathEngine.Result playPath(@RequestBody PathRequest input) {
+        var request = input.journey();
+        if (request == null || input.plan() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        int years = validate(request);
+        try {
+            return new PathEngine().play(new Simulation.Journey(request.origin(), request.start(), request.seed()),
+                    input.plan(), request.through(), years, input.manual());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+    }
 
     @PostMapping("/v1/replay")
     public Simulation.Timeline legacy(@RequestBody Request input) {

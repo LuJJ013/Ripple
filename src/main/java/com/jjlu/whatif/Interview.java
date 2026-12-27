@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /** 问题和可写入的选项由本机维护，大模型只改写问题。 */
 public final class Interview {
-    private static final Pattern JOB = Pattern.compile("求职|找工作|换工作|换份工作|换个工作|辞掉工作|转行|应聘|回乡|回老家|辞职|跳槽|换岗|换行业|面试|入职|录用|就业|offer", Pattern.CASE_INSENSITIVE);
+    private static final Pattern JOB = Pattern.compile("求职|找工作|换工作|换份工作|换个工作|辞掉工作|转行|应聘|辞职|跳槽|换岗|转岗|换行业|面试|入职|录用|就业|offer", Pattern.CASE_INSENSITIVE);
     private static final Pattern HOURS = Pattern.compile("(?:每周|一周)\\s*(?:可以|能|有|可)?\\s*(?:投入|拿出|抽出|安排|用)?\\s*([1-9][0-9]?)\\s*(?:个)?小时");
     public record Question(String key, String prompt, String effect) {}
     public record Plan(List<Question> questions, Integer statedHours, boolean ai) {}
