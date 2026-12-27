@@ -59,6 +59,8 @@ class ResourceOutlookTests {
                 var events=history.events();
                 assertEquals(engine.play(start,base,3,1,false).events(),events.subList(0,3));
                 assertEquals(next,events.get(3).selected());
+                assertTrue(events.get(3).reason().contains("第一次尝试"));
+                assertTrue(events.stream().filter(e->e.action().equals("ROUTINE")).noneMatch(e->e.reason().contains("本月可以")));
                 assertEquals(0,events.get(3).after().life().memoryMonth());
                 assertEquals(pair.trial().hours(),events.get(11).after().hoursSpent()-events.get(0).after().hoursSpent());
                 assertEquals(pair.trial().life().balance(),events.get(11).after().life().balance());

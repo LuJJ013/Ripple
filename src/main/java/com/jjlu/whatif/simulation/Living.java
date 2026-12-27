@@ -38,6 +38,7 @@ public final class Living {
         }
         return Math.min(7,arc().initialPreparation()+arc().experience()+skill[side]/25);
     }
+    boolean visited(int next){return arcs[next]!=null;}
     Arc arc(){return side<0?null:arcs[side];}
     Scenario scene(){return side<0?null:scenes[side];}
     int begin(int weekly, int periods){

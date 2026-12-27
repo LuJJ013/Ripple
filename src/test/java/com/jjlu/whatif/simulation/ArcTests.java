@@ -52,6 +52,7 @@ class ArcTests {
         var study = new Arc(STUDY, rules, 2);
         assertFalse(study.canAttempt(3));
         assertTrue(study.canAttempt(5));
+        assertTrue(study.nextWindow(5,true).contains("第 5 个月"));
         assertTrue(study.window(5).contains("报名"));
         assertFalse(study.canAttempt(8));
         assertTrue(study.window(8).contains("第 16 个月"));

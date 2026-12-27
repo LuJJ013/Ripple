@@ -262,7 +262,7 @@ public final class PathEngine {
                         ? "难得有连贯的空档，你" : draw.weather == SHIFT ? "你换了个时段，" : "你";
                 record("ROUTINE", "日常的一步", intro + task + "。",
                         living==null?"这个月用了 " + h + " 小时。正在准备的是「" + target() + "」。":
-                                living.arc().window(month)+" 正在准备「"+target()+"」。",
+                                living.arc().nextWindow(Math.max(month+1,nextChoice),direction!=null)+" 正在准备「"+target()+"」。",
                         living!=null && living.arc().memoryMonth()>0?living.arc().memoryMonth():lastDecision);
             }
             String context = draw.weather.text;
@@ -309,8 +309,12 @@ public final class PathEngine {
                         lastFailed=false;
                         routine=0;
                     }
+                    String transition=changed?"这条路以前完成的阶段仍然保留，准备度从头积累。":"";
                     if(living!=null){
-                        int foundation=living.activate(id.equals("A")?0:1,month);
+                        int side=id.equals("A")?0:1;
+                        if(changed) transition=living.visited(side)
+                                ?"重新走上这条路，之前的进展仍然保留。":"第一次尝试这条路，原方向的进展已保留。";
+                        int foundation=living.activate(side,month);
                         if(changed || direction==null) {
                             preparation=foundation;
                             lastResult=living.arc().memoryMonth();
@@ -321,7 +325,7 @@ public final class PathEngine {
                     work(next.focused()?12:3, next.focused() && available>=8?3:1, next.focused()?2:1);
                     record("DIRECTION", changed ? "换个方向" : "确定方向",
                             "你选择「"+next.name()+"」，先"+task(routine++)+"。这段时间想做到的是「"+target()+"」。",
-                            (changed?(living==null?"这条路以前完成的阶段仍然保留，准备度从头积累。":"你带回了这个方向累积的经验和阶段记录。"):"")+next.tradeoff()+"。",previous==0?1:previous);
+                            transition+next.tradeoff()+"。",previous==0?1:previous);
                 }
                 case "DO" -> {
                     work(12, available >= 8 ? 4 : 2, 2);

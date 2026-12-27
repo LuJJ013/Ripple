@@ -150,7 +150,7 @@ function open(seed:number,pair:boolean){
             <span v-for="(s,i) in [report.original,report.alternative,report.trial]" :key="i">{{format(s.life![key]!.median)}}</span>
           </div>
         </template>
-        <p>先试再换后，最多的 {{ranked(report.trial.life)[0][1]}} 组走到了「{{ranked(report.trial.life)[0][0]}}」。</p>
+        <p>先试再换后，最常见的进度是「{{ranked(report.trial.life)[0][0]}}」，共 {{ranked(report.trial.life)[0][1]}} 组。</p>
         <small>下方每个样本都能打开第三条路。保留三条路会同时存下这组际遇的原选、改选与先试再换，方便逐月对照。</small>
       </section>
       <h3>走进其中一次模拟</h3>

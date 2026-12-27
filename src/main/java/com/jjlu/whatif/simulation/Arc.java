@@ -198,9 +198,13 @@ final class Arc {
 
     String window(int month) {
         if (canAttempt(month)) return "本月可以" + opportunity() + "。";
-        int next = Math.max(month + 1, firstMonth);
-        // 最长等一个年度窗口，再避开年末留给结果与回顾的月份。
-        while (!canAttempt(next)) next++;
+        return nextWindow(month+1,false);
+    }
+
+    String nextWindow(int earliest, boolean annualChoice) {
+        int next = Math.max(earliest, firstMonth);
+        // 年度选路月与考核不能同时出现。
+        while (!canAttempt(next) || (annualChoice && next%12==1)) next++;
         return "按模拟日程，下一次「" + phase() + "」机会最早在第 " + next + " 个月。";
     }
 
