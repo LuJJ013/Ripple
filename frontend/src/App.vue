@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ArrowLeft, ArrowRight, Feather, LockKeyhole, Sparkles } from '@lucide/vue'
 
 import Timeline from './Timeline.vue'
+import Game from './Game.vue'
 import Interview from './Interview.vue'
 import {summary,type Profile} from './profile'
 import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
@@ -17,6 +18,7 @@ const saved=ref<Save>()
 let readError=''
 try{saved.value=readSave()} catch{readError='无法读取档案，原有记录未被覆盖。'}
 const stage=ref<'write'|'edit'|'interview'|'story'>(saved.value?'story':'write')
+const activeGame=computed(()=>stage.value==='story' && saved.value && (!saved.value.journey?.through || saved.value.journey.version===4))
 const text=ref(saved.value?.text || '')
 const origin=ref<Origin>({...saved.value?.origin || empty()})
 const error=ref(readError), busy=ref(false), ai=ref(false)
@@ -51,10 +53,10 @@ function save(){
   }
   const before=saved.value
   const changed=before && fields.some(([k])=>before.origin[k]!==profile[k])
-  if(changed && before.journey?.through && !confirm('修改起点会重置这次推演，确定继续吗？')) return
+  if(changed && before.journey?.through && !confirm('修改起点会重置这里的所有时间线，确定继续吗？')) return
   const day=before?.date ?? today()
   const journey=(!changed && before?.journey) || newJourney(day)
-  const data={text:text.value.trim(),origin:profile,date:day,journey,profile:changed?undefined:before?.profile}
+  const data={text:text.value.trim(),origin:profile,date:day,journey,others:changed?undefined:before?.others,profile:changed?undefined:before?.profile}
   try{writeSave(before,data)}
   catch(e){error.value=(e as Error).message;return}
   saved.value=data; restore()
@@ -76,8 +78,8 @@ function erase(){
 </script>
 
 <template>
-  <main>
-    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='story' && saved?.journey?.through ? '观察模式' : '序章 · 此刻'}}</span></header>
+  <main :class="{playingPage:activeGame}">
+    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
     <section v-if="stage==='write'">
       <div class="kicker">PROLOGUE &nbsp; 00</div>
       <h1>如果，换一条路呢？</h1>
@@ -119,6 +121,7 @@ function erase(){
     </section>
     <Interview v-else-if="stage==='interview' && saved" :origin="saved.origin" :initial="saved.profile"
       @finish="finishProfile" @cancel="go('edit')"/>
+    <Game v-else-if="saved && activeGame" :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase" @profile="go('interview')"/>
     <section v-else-if="saved">
       <div class="kicker">起点 &nbsp; / &nbsp; {{date}}</div>
       <h1>{{saved.journey?.through ? '第 '+Math.ceil(saved.journey.through/12)+' 年' : '故事从这里开始。'}}</h1>
