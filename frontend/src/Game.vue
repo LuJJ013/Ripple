@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import {computed,ref,watch,nextTick} from 'vue'
-import {ArrowRight,GitFork} from '@lucide/vue'
+import {ArrowRight,GitFork,MessagesSquare,X} from '@lucide/vue'
 import type {Save} from './archive'
 import {maxYears} from './archive'
 import {usePlay} from './usePlay'
 import {summary} from './profile'
 import Playback from './Playback.vue'
+import ChatPlayback from './ChatPlayback.vue'
 import LifeSetup from './LifeSetup.vue'
 import DirectionEditor from './DirectionEditor.vue'
 import Crossroads from './Crossroads.vue'
@@ -30,7 +31,32 @@ const locked=computed(()=>busy.value || playing.value || drafting.value)
 const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
 const view=ref<'play'|'fork'|'parallel'|'letters'>('play')
+const displayKey='whatif:playback-view'
+function preferredChat(){
+  try{return localStorage.getItem(displayKey)!=='timeline'}catch{return true}
+}
+const chat=ref(preferredChat())
+const panel=ref<HTMLDialogElement>()
+const inChat=computed(()=>!!(chat.value && view.value==='play' && path.value && data.value))
+function changeView(value:boolean){
+  if(busy.value) return
+  pause()
+  chat.value=value
+  if(!props.preview){
+    try{ localStorage.setItem(displayKey,value?'chat':'timeline') }catch{ /* 保留本页偏好 */ }
+  }
+  nextTick(()=>window.scrollTo({top:0}))
+}
+function preferences(){
+  if(busy.value) return
+  pause()
+  panel.value?.showModal()
+}
 const demoFirst=computed(()=>!!props.preview && through.value===1 && !!data.value?.pending)
+function adjustHours(){
+  if(inChat.value) panel.value?.close()
+  advance(through.value+1,undefined,hours.value)
+}
 function decide(id:string){
   if(demoFirst.value) return advance(12,id,undefined,true)
   return advance(through.value+1,id)
@@ -41,6 +67,7 @@ const choiceMonth=ref<number>()
 function go(tab:typeof view.value,month?:number){
   if(busy.value) return
   pause()
+  if(inChat.value) panel.value?.close()
   error.value=''
   choiceMonth.value=month
   view.value=tab
@@ -116,7 +143,12 @@ function drop(p:Path){
 </script>
 
 <template>
-  <section class="game">
+  <section class="game" :class="{'chat-mode':inChat}">
+    <component :is="inChat?'dialog':'div'" ref="panel" :class="inChat?'chat-settings':'game-top'"
+      :aria-label="inChat?'推演设置':undefined">
+    <div v-if="inChat" class="spread"><b>推演设置</b>
+      <button aria-label="关闭设置" @click="panel?.close()"><X/></button>
+    </div>
     <div class="spread sample-banner" v-if="preview">
       <span>{{demoFirst?'试玩 · 选一条路，后续交给人物，直接看一年后。':'试玩 · 点「如果当时」就能走另一条路。离开即清除。'}}</span>
       <button class="link" @click="emit('leave')">换成我的起点 →</button>
@@ -154,18 +186,9 @@ function drop(p:Path){
       <button :aria-pressed="view==='parallel'" :disabled="busy" @click="go('parallel')">平行时间线 · {{paths(save).length}}</button>
       <button :aria-pressed="view==='letters'" :disabled="busy" @click="go('letters')">问问未来</button>
     </nav>
-    <p v-if="error" class="error" role="alert">{{error}}</p>
-    <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
-    <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
-    <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events" :month="choiceMonth"
-      :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
-      <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
-        :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
-    </Crossroads>
-    <Letters v-else-if="view==='letters' && path && data" :path="path" :save="save" :events="data.events"/>
-    <Parallel v-else-if="view==='parallel' && path && data" :path="path" :save="save" :events="data.events"
-      :busy="busy" @activate="switchPath" @drop="drop" @rename="rename" @fork="go('fork')"/>
-    <template v-else>
+
+    <template v-if="view==='play'">
+      <button v-if="path && data && !inChat" class="switch-chat" :disabled="busy" @click="changeView(true)"><MessagesSquare/>切换到聊天</button>
     <div v-if="data" class="progress">
       <div class="spread">
         <span>{{through}} / {{horizon}} 个月 <span v-if="origin.age">· 约 {{Number(origin.age)+Math.floor(through/12)}} 岁</span></span>
@@ -195,6 +218,21 @@ function drop(p:Path){
       <span v-if="done && years<maxYears">可延长推演时长，继续往后走。</span>
     </div>
 
+    </template>
+    <div v-if="inChat" id="chat-tools"></div>
+    </component>
+    <p v-if="error && !inChat" class="error" role="alert">{{error}}</p>
+    <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
+    <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
+    <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events" :month="choiceMonth"
+      :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
+      <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
+        :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
+    </Crossroads>
+    <Letters v-else-if="view==='letters' && path && data" :path="path" :save="save" :events="data.events"/>
+    <Parallel v-else-if="view==='parallel' && path && data" :path="path" :save="save" :events="data.events"
+      :busy="busy" @activate="switchPath" @drop="drop" @rename="rename" @fork="go('fork')"/>
+    <template v-else>
     <div class="stage-grid" v-if="!path && scenes">
       <fieldset class="sheet setup" :disabled="locked">
         <span class="eyebrow">01　这次想探索什么？</span>
@@ -228,7 +266,9 @@ function drop(p:Path){
         <button class="line-button" v-if="automatic && years>1" @click="advance(horizon)">自动推演到终点 <ArrowRight/></button>
       </fieldset>
     </div>
-    <Playback v-if="data && path" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
+    <component :is="inChat?ChatPlayback:Playback" v-if="data && path"
+        v-bind="inChat?{focus,preview,age:origin.age,error}:{}"
+        v-on="inChat?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
         <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
@@ -243,16 +283,18 @@ function drop(p:Path){
             </select>
           </label>
           <small>影响接下来的可用时间，已发生的月份保持不变。</small>
-          <button class="link" :disabled="locked || hours===last?.after.weeklyHours" @click="advance(through+1,undefined,hours)">按新安排推进一个月 →</button>
+          <button class="link" :disabled="locked || hours===last?.after.weeklyHours" @click="adjustHours">按新安排推进一个月 →</button>
         </details>
       </template>
-    </Playback>
+    </component>
     </template>
+    <Teleport :key="String(inChat)" to="#chat-tools" :disabled="!inChat">
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
     <Vault v-if="!preview" :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
     <div v-if="!preview" class="actions manage">
       <button :disabled="locked" @click="emit('edit')">修改起点</button>
       <button :disabled="locked" @click="emit('erase')">删除档案</button>
     </div>
+    </Teleport>
   </section>
 </template>
