@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowLeft, ArrowRight, Feather, LockKeyhole, Sparkles } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, Play, LockKeyhole, Sparkles } from '@lucide/vue'
 
 import Timeline from './Timeline.vue'
 import Game from './Game.vue'
@@ -27,10 +27,13 @@ const origin=ref<Origin>({...saved.value?.origin || empty()})
 const error=ref(readError), busy=ref(false), ai=ref(false)
 const date=computed(()=>saved.value?.date ?? '')
 const today=()=>new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'})
-const piano='我想重新学钢琴。每周能留出 3 小时，能坚持下去吗？'
-const examples=['我在犹豫考研还是找工作？每周可以投入6小时。',piano,'我在家乡做了五年设计，一直想去海边住一年。现在要不要辞职？','我读高中，想学编程，喜欢和人讨论。','我毕业二十年了，想转行。','我刚退休，想重新学会小时候喜欢的钢琴。']
-const placeholder='我想换一份工作，又舍不得现在的生活节奏。如果再等一年呢？'
-let example=0
+
+const prompts=[
+  ['换个城市','如果我搬去喜欢的城市，一年后会想回来吗？'],
+  ['重新出发','如果我离开现在的工作，从零开始学一门手艺呢？'],
+  ['找回热爱','我想重新学钢琴。每周能留出 3 小时，能坚持下去吗？']
+]
+const placeholder='写下你一直想试，却迟迟没做的事…'
 function go(next:typeof stage.value){ error.value=''; stage.value=next }
 function restore(){
   if(!saved.value) return
@@ -108,30 +111,36 @@ function erase(){
 </script>
 
 <template>
-  <main :class="{playingPage:activeGame || stage==='demo'}">
+  <main :class="{opening:stage==='write',playingPage:activeGame || stage==='demo'}">
     <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='demo'?'试玩':stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
     <section v-if="stage==='write'">
-      <div class="kicker">WHAT IF　/　从此刻出发</div>
-      <h1 class="title">如果，换一条路呢？</h1>
-      <p class="lead">从今天的生活出发，用对话走过未来的 1 到 10 年。你可以回到一次选择，看看另一条路上的自己。</p>
+      <div class="kicker">人生推演　 /　 从此刻出发</div>
+      <h1 class="title" aria-label="如果，换一条路呢？">如果，<br><em>换一条路</em>呢？</h1>
+      <p class="lead">如果能重来一次，你还会做出同样的选择吗？</p>
       <form @submit.prevent="extract">
         <div class="sheet">
           <label for="self">最近，你在犹豫什么？</label>
           <textarea id="self" @keydown.enter.exact="send" v-model="text" :disabled="busy" maxlength="600" :placeholder="placeholder"></textarea>
           <div class="line">
-            <button type="button" :disabled="busy" @click="text=examples[example++%examples.length]"><Feather/>试试示例</button>
-            <span>{{text.length}} / 600</span>
+            <template v-if="!text">
+              <button v-for="[title,prompt] in prompts" :key="title" type="button" :disabled="busy" @click="text=prompt">{{title}}</button>
+            </template>
+            <template v-else>
+              <label class="opt"><input type="checkbox" v-model="ai" :disabled="busy"><Sparkles/>用 AI 整理</label>
+              <span>{{text.length}} / 600</span>
+            </template>
+            <button class="primary" aria-label="整理我的起点" :disabled="busy || !text.trim()"><ArrowRight/></button>
           </div>
+          <small v-if="ai">开启 AI 整理后，提交时会将文字发给 DeepSeek</small>
         </div>
-        <label class="opt"><input type="checkbox" v-model="ai" :disabled="busy"><Sparkles/>用 AI 整理 <span>会将这段文字发给 DeepSeek</span></label>
         <div class="actions">
-          <button class="primary" :disabled="busy || !text.trim()">{{busy?'正在整理…':'整理我的起点'}}<ArrowRight/></button>
           <button type="button" :disabled="busy" @click="origin={...empty(),present:text};go('edit')">手动填写</button>
           <button v-if="saved" type="button" @click="restore" :disabled="busy">取消</button>
+          <span v-if="busy" role="status">正在准备…</span>
         </div>
       </form>
       <button v-if="!saved" type="button" class="demo" :disabled="busy" @click="tryDemo">
-        <span>直接试玩 <b>海边的一年</b></span><span>无需填写 · 不存档 <ArrowRight/></span>
+        <Play fill="currentColor"/><span><small>试玩一年　·　不存档</small><b>要不要搬去海边住一年？</b></span><ArrowRight/>
       </button>
       <Vault v-if="!saved && !readError" :disabled="busy"/>
     </section>

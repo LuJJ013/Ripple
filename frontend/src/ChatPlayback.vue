@@ -13,6 +13,15 @@ const emit=defineEmits<{answer:[id:string];step:[through:number];play:[];pause:[
   settings:[];timeline:[];leave:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
 const events=computed(()=>props.data.events)
 const last=computed(()=>events.value.at(-1)!)
+const changes=computed(()=>{
+  const previous=events.value.at(-2)?.after
+  const now=last.value.after
+  return [
+    {name:'精力',value:now.energy,limit:6,delta:now.energy-(previous?.energy??now.energy)},
+    {name:'准备',value:now.preparation,limit:10,delta:now.preparation-(previous?.preparation??now.preparation)},
+    {name:'投入',value:now.hoursSpent,limit:0,delta:now.hoursSpent-(previous?.hoursSpent??0)}
+  ]
+})
 const pending=computed(()=>props.data.pending)
 const done=computed(()=>last.value.month===props.data.horizon)
 const yearEnd=computed(()=>12*(Math.floor(last.value.month/12)+1))
@@ -107,6 +116,13 @@ onUnmounted(()=>observer?.disconnect())
         <button :disabled="busy" class="gear" aria-label="推演设置与菜单" @click="emit('settings')"><SlidersHorizontal/></button>
       </div>
       <div class="meter-mobile"><i :style="{width:100*last.month/data.horizon+'%'}"></i></div>
+      <div class="pulse" role="group" :aria-label="'第 '+last.month+' 个月的状态与当月变化'">
+        <span>第 {{last.month}} 月</span>
+        <div v-for="item in changes" :key="item.name">
+          {{item.name}} <strong>{{item.value}}</strong>{{item.limit?'/'+item.limit:'h'}}
+          <b v-if="item.delta" :key="last.month" :class="{loss:item.delta<0}">{{item.delta>0?'+':''}}{{item.delta}}</b>
+        </div>
+      </div>
       <div ref="stream" class="chat-scroll" @scroll.passive="checkPosition" tabindex="0" aria-label="推演消息">
         <div ref="months" class="chat-inner" role="log" aria-label="聊天记录" aria-relevant="additions">
           <div v-if="focus" class="chat-outgoing chat-initial"><div class="chat-say">{{focus}}</div></div>
@@ -144,9 +160,9 @@ onUnmounted(()=>observer?.disconnect())
             <div class="date-rule"><span>第 {{pending.month}} 个月 · {{pending.context}}</span></div>
             <div v-if="pending.options[0].id==='A'" class="fork-title">
               <b>{{age?Number(age)+Math.floor(pending.month/12)+' 岁':'第 '+pending.month+' 月'}}</b>
-              <h2>{{pending.month===2?focus:'这一年，要换个方向吗？'}}</h2>
+              <h2>{{pending.month===2?(preview?'要不要搬去海边住一年？':focus):'这一年，要换个方向吗？'}}</h2>
             </div>
-            <div class="chat-incoming"><img src="/future.svg" alt=""><div class="chat-say">{{pending.prompt}}<small v-if="pending.options[0].id==='A'">每周可安排 {{last.after.weeklyHours}} 小时</small></div></div>
+            <div class="chat-incoming"><img src="/future.svg" alt=""><div class="chat-say">{{preview && pending.month===2 ? '搬走，还是留下？选一次，后面几个月自动推演到年末。' : pending.prompt}}<small v-if="pending.options[0].id==='A'">每周可安排 {{last.after.weeklyHours}} 小时</small></div></div>
             <div v-if="thinking" class="aside-note">
               <button aria-label="收起提醒" @click="nudge"><X/></button>
               <b>给自己十秒钟</b>
@@ -169,6 +185,10 @@ onUnmounted(()=>observer?.disconnect())
           </div>
           <div v-else-if="done" class="chat-end">
             <b>走过了 {{path.years}} 年</b>
+            <div v-if="preview && events[1]?.decision" class="echo">
+              当初，你选了「{{chosen(events[1])}}」
+              <button @click="locate(2)">回看那个月 <ChevronRight/></button>
+            </div>
             <p>{{last.after.life?'现在走到了「'+last.after.life.phase+'」。':''}}你亲自做了 {{turn.filter(e=>!e.automatic).length}} 次选择，累计投入 {{last.after.hoursSpent}} 小时。</p>
             <small>之后还要面对的，是「{{last.after.target}}」。</small>
           </div>

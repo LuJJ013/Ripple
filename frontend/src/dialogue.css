@@ -1,6 +1,6 @@
 .demo{margin:24px 0 0}
 .game .chat-messenger{display:block;background:#10162bd9;border-color:#ffdbad30}
-.game .chat-conversation{height:100%;background:linear-gradient(115deg,#10162b 5%,#10162beb 55%,#10162b87),url(/dusk.svg) right 58%/cover}
+.game .chat-conversation{height:100%;background:radial-gradient(ellipse at 95% 34%,#67405685,transparent 59%),linear-gradient(155deg,#10162b,#242448 55%,#111934)}
 .game .chat-head{background:#161f37dd}
 .game .chat-contact strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--gold)}
 .game .chat-portrait{border-radius:0;width:36px;height:36px}
@@ -34,3 +34,29 @@
  .game .fork-cards button small{font-size:12px}
  .game .fork-title h2{font-size:18px}
 }
+.game .meter-mobile i{transition:width .3s}
+.pulse{display:flex;justify-content:center;gap:6vw;padding:9px 0;background:#111830a8;color:#bfc4d8;font-size:13px;font-variant-numeric:tabular-nums}
+.pulse strong{color:white;font-size:15px}
+.pulse b{color:var(--cyan);margin-left:5px}
+.pulse .loss{color:#ffab95}
+.game .fork-title{padding:18px 24px;border-radius:15px;background:linear-gradient(90deg,#161933f5,#211b4080,transparent),url(/crossing.svg) center 62%/cover;box-shadow:0 8px 30px #080e2329}
+.game .fork-title h2{font-weight:600;text-shadow:0 1px 6px #10162b}
+.game .fork-cards button{transition:transform .2s,border-color .2s;box-shadow:inset 3px 0 #89d6cd}
+.game .fork-cards button:nth-child(2){box-shadow:inset 3px 0 #ffd39e;background:#352d42ef}
+.game .fork-cards button:hover{transform:translateX(4px)}
+.game .fork-cards button:active{transform:scale(.98)}
+@media(prefers-reduced-motion:no-preference){
+ .pulse b{display:inline-block;animation:pop .45s ease-out}
+ @keyframes pop{from{transform:translateY(6px);opacity:.3}50%{transform:translateY(-2px) scale(1.18)}}
+}
+@media(max-width:540px){
+ .pulse{gap:3vw;font-size:11px;padding:6px 0}
+ .pulse strong{font-size:12px}
+ .game .fork-title{margin:8px 0;padding:10px 14px}
+}
+
+.pulse span{color:var(--gold)}
+.echo{font-size:16px;margin:10px auto}
+.echo button{margin:auto;color:var(--cyan);font-size:13px}
+.game .chat-end{background:linear-gradient(#111731ad,#14182bf5),url(/crossing.svg) 72% center/cover}
+@media(max-width:370px){.pulse{gap:2vw}.pulse b{margin-left:2px}}
