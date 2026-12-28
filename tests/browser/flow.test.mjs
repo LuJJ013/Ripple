@@ -421,15 +421,16 @@ test('第三条路第 4 个月才切换，原选与改选共享际遇，三条�
   assert.equal((await read()).journey.answers[4],'A')
 })
 
-test('聊天开场、创业选择与追问只在试玩中出现',async t=>{
-  const {p,click,read,widthOK}=await open(t,1360,true)
-  await click('好，试试看 ↗')
-  await p.locator('.fork-cards').waitFor()
-  await p.getByRole('button',{name:/辞职合伙/}).click()
-  await click('我怕自己选错')
-  await click('换成我的问题')
+test('开场保留个人问题，聊天试玩可以退出且不写入个人档案',async t=>{
+  const {p,click,read,widthOK}=await open(t,390,true)
+  await p.getByRole('heading',{name:'如果，换一条路呢？'}).waitFor()
+  await p.fill('#self','我想学画画，也想留点时间运动')
+  await p.locator('.demo').click()
+  await p.locator('.fork-cards button').first().click()
+  await p.locator('.chat-end').waitFor()
+  await click('换成我的起点 →')
   assert.equal(await read(),null)
-  assert.equal(await p.locator('#self').inputValue(),'')
+  assert.equal(await p.locator('#self').inputValue(),'我想学画画，也想留点时间运动')
   await widthOK()
 })
 
@@ -443,6 +444,7 @@ test('聊天推演支持输入确认、切换、回看与恢复',async t=>{
   await widthOK()
   await p.reload()
   const input=p.getByLabel('我想怎么做')
+  assert(await input.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
   await input.fill('我想走方向 B')
   await input.press('Enter')
   await p.getByText(/对应行动/).waitFor()

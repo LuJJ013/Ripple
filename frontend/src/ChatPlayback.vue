@@ -3,7 +3,7 @@ import {computed,nextTick,onMounted,onUnmounted,ref,watch} from 'vue'
 import {ArrowDown,ArrowRight,ChevronRight,Clock3,FastForward,History,MessageCircle,
   Pause,Play,RotateCcw,SlidersHorizontal,StepForward,X} from '@lucide/vue'
 import {chosen,type Moment,type Path,type Result} from './path'
-import SceneArt from './SceneArt.vue'
+import {Compass,Footprints} from '@lucide/vue'
 import FreeAction from './FreeAction.vue'
 import './chat.css'
 
@@ -98,8 +98,8 @@ onUnmounted(()=>observer?.disconnect())
   <div class="chat-messenger" :class="{choosing:pending?.options[0]?.id==='A'}">
     <div class="chat-conversation">
       <div class="chat-head">
-        <img src="/future.svg" alt="" class="chat-portrait">
-        <div class="chat-contact"><strong>WhatIf　·　人生选择</strong>
+        <img src="/fork.svg" alt="" class="chat-portrait">
+        <div class="chat-contact"><strong>WhatIf · {{path.name}}</strong>
           <small><i></i>{{waiting}} · 第 {{pending?.month ?? last.month}} 个月{{preview?' · 试玩':''}}</small>
         </div>
         <button v-if="turn.length" :disabled="busy" @click="emit('navigate','fork')">如果当时</button>
@@ -146,7 +146,7 @@ onUnmounted(()=>observer?.disconnect())
               <b>{{age?Number(age)+Math.floor(pending.month/12)+' 岁':'第 '+pending.month+' 月'}}</b>
               <h2>{{pending.month===2?focus:'这一年，要换个方向吗？'}}</h2>
             </div>
-            <div class="chat-incoming"><img src="/future.svg" alt=""><div class="chat-say">{{pending.prompt}}</div></div>
+            <div class="chat-incoming"><img src="/future.svg" alt=""><div class="chat-say">{{pending.prompt}}<small v-if="pending.options[0].id==='A'">每周可安排 {{last.after.weeklyHours}} 小时</small></div></div>
             <div v-if="thinking" class="aside-note">
               <button aria-label="收起提醒" @click="nudge"><X/></button>
               <b>给自己十秒钟</b>
@@ -156,10 +156,9 @@ onUnmounted(()=>observer?.disconnect())
             <div :class="pending.options[0].id==='A'?'fork-cards':'quick-options'" role="group" aria-label="选择回复">
               <button v-for="(opt,i) in pending.options" :key="opt.id" :disabled="busy" @click="answer(opt.id)">
                 <template v-if="pending.options[0].id==='A'">
-                  <img v-if="path.life?.[i?'b':'a']==='MOVE'" class="art sea" src="/dusk.svg" alt="">
-                  <SceneArt v-else :warm="i===1" :study="path.life?.[i?'b':'a']==='STUDY'"/><i>{{opt.id}}</i><strong>{{opt.label}}</strong>
-                  <div>每周安排 <b>{{last.after.weeklyHours}}</b> 小时</div>
-                  <small>{{opt.tradeoff}}{{budget(opt.id)}}</small>
+                  <component :is="i?Footprints:Compass"/>
+                  <span>{{opt.label}}<small>{{opt.tradeoff}}{{budget(opt.id)}}</small></span>
+                  <ArrowRight/>
                 </template><template v-else>
                 <i>{{String.fromCharCode(65+i)}}</i>
                 <span>{{opt.label}}<small>{{opt.tradeoff}}{{budget(opt.id)}}</small></span>
