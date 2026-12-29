@@ -35,6 +35,10 @@ body:has(.opening):before,body:has(.opening):after{display:none}
 .launch .primary:hover svg{transform:translateX(4px)}
 .launch .demo{gap:14px;padding-inline:4px;font-weight:400}
 .launch .demo svg{width:32px;height:32px;padding:9px;border-radius:50%;border:1px solid #fff9}
+.menu .welcome{margin:16px 0 0;color:#f6efdf;font-size:clamp(14px,1.15vw,18px);text-shadow:0 1px 5px #17110f}
+.menu .welcome+.launch{margin-block:clamp(16px,3vh,36px)}
+.launch .primary.demo{padding-inline:22px;gap:12px;font-weight:600}
+.launch .primary.demo svg{width:16px;height:16px;padding:0;border:none;border-radius:0}
 .menu .vault{font-size:15px;margin:0;color:#fbf8ef}
 .menu .vault summary{display:inline-flex;align-items:center;gap:12px;padding:8px 4px}
 .menu .vault svg{width:21px;height:21px}

@@ -25,6 +25,7 @@ const stage=ref<'menu'|'write'|'edit'|'interview'|'story'|'demo'>(saved.value?'s
 const opening=computed(()=>['menu','write','edit','interview'].includes(stage.value))
 const activeGame=computed(()=>stage.value==='story' && saved.value && (!saved.value.journey?.through || saved.value.journey.version===4))
 const text=ref(saved.value?.text || '')
+const firstVisit=computed(()=>!saved.value && !text.value)
 const origin=ref<Origin>({...saved.value?.origin || empty()})
 const error=ref(readError), busy=ref(false), ai=ref(false)
 const date=computed(()=>saved.value?.date ?? '')
@@ -126,10 +127,14 @@ function erase(){
     <header><div class="logo"><img v-if="!opening" src="/fork.svg" alt="">WhatIf</div><span>{{stage==='demo'?'试玩':stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
     <section v-if="stage==='menu'" class="menu">
       <h1 class="title" aria-label="如果，换一条路呢？">如果，<br>换一条路呢？</h1>
+      <p v-if="firstVisit" class="welcome">第一次玩？选一次，看看一年后的自己。</p>
       <div class="launch">
+        <button v-if="firstVisit" class="primary demo" :disabled="busy" @click="tryDemo">
+          <Play fill="currentColor"/>{{busy?'准备中…':'试玩一年'}}
+        </button>
         <button v-if="saved" class="primary" :disabled="busy" @click="restore">继续我的故事<ArrowRight/></button>
-        <button v-else class="primary" :disabled="busy" @click="startWriting">{{text?'继续写我的故事':'开始我的故事'}}<ArrowRight/></button>
-        <button type="button" class="demo" :disabled="busy" @click="tryDemo">
+        <button v-else :class="{primary:!firstVisit}" :disabled="busy" @click="startWriting">{{text?'继续写我的故事':'开始我的故事'}}<ArrowRight/></button>
+        <button v-if="!firstVisit" type="button" class="demo" :disabled="busy" @click="tryDemo">
           <Play fill="currentColor"/>{{busy?'准备中…':'试玩一年'}}
         </button>
       </div>

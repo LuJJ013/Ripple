@@ -28,12 +28,14 @@ const changes=computed(()=>{
   ]
 })
 const pending=computed(()=>shown.value.pending)
+const demoChoice=computed(()=>props.preview && pending.value?.month===2)
 const done=computed(()=>last.value.month===shown.value.horizon)
 const yearEnd=computed(()=>12*(Math.floor(last.value.month/12)+1))
 const months=ref<HTMLElement>()
 const stream=ref<HTMLElement>()
 const follow=ref(true)
 const thinking=ref(false)
+const more=ref(false)
 const inspect=ref<number>()
 const waiting=computed(()=>props.preview ? '海边的一年 · 试玩' : props.path.name)
 const date=(value:string)=>value.replace(/-(\d\d)$/,(_,n)=>' 年 '+Number(n)+' 月')
@@ -117,6 +119,7 @@ function answer(id:string){
   emit('answer',id)
 }
 function act(target?:number){
+  more.value=false
   if(!target && props.playing){emit('pause');deliver();return}
   if(props.busy || typing.value) return
   follow.value=true
@@ -215,7 +218,8 @@ onUnmounted(()=>observer?.disconnect())
             </div>
             <div class="chat-incoming" :class="{'fork-title':pending.options[0].id==='A'}">
               <div class="chat-say">{{question(pending.month,pending.prompt)}}
-                <small v-if="pending.options[0].id==='A'">每周可安排 {{last.after.weeklyHours}} 小时{{preview && pending.month===2?' · 选好后直接看一年后的生活':''}}</small>
+                <small v-if="demoChoice">选一句回复，看看一年后。看完还能改选。</small>
+                <small v-else-if="pending.options[0].id==='A'">每周可安排 {{last.after.weeklyHours}} 小时</small>
               </div>
             </div>
             <template v-if="!typing">
@@ -230,7 +234,7 @@ onUnmounted(()=>observer?.disconnect())
                   <ArrowRight/>
                 </button>
               </div>
-              <button v-if="!thinking" class="delegate" :disabled="busy" @click="nudge">这次交给人物决定 <ChevronRight/></button>
+              <button v-if="!thinking && !demoChoice" class="delegate" :disabled="busy" @click="nudge">这次交给人物决定 <ChevronRight/></button>
             </template>
           </div>
           <div v-if="outgoing" class="chat-outgoing just-sent">
@@ -254,7 +258,7 @@ onUnmounted(()=>observer?.disconnect())
       <div class="chat-dock">
         <button v-if="!follow" class="jump-now" @click="bottom"><ArrowDown/>回到最新</button>
         <p v-if="error" class="error" role="alert">{{error}}</p>
-        <FreeAction v-if="pending" v-show="!typing" chat :decision="pending" :events="events" :busy="busy||typing" @answer="answer"/>
+        <FreeAction v-if="pending && !demoChoice" v-show="!typing" chat :decision="pending" :events="events" :busy="busy||typing" @answer="answer"/>
         <div v-if="typing && !playing" class="receipt">{{outgoing?'已发送':'等待回复'}}<button v-if="!busy" @click="deliver()">立即显示</button></div>
         <div v-else-if="done && !typing" class="finish-chat"><slot name="finish"/></div>
         <template v-else-if="!pending || playing">
@@ -262,11 +266,12 @@ onUnmounted(()=>observer?.disconnect())
             <button :disabled="(busy||typing)&&!playing" class="continue" @click="act()">
               <Pause v-if="playing"/><Play v-else/>{{playing?'暂停':'继续推演'}}
             </button>
-            <button :disabled="busy||playing||typing" @click="act(last.month+1)"><StepForward/>推进一个月</button>
-            <button v-if="!path.automatic" :disabled="busy||playing||typing" @click="act(data.horizon)"><FastForward/>跳到下一次选择</button>
-            <button v-else :disabled="busy||playing||typing" @click="act(data.horizon)"><FastForward/>自动推演到终点</button>
+            <button v-if="!playing" :aria-expanded="more" @click="more=!more">{{more?'收起':'更多玩法'}}<ChevronRight/></button>
           </div>
-          <div class="chat-shortcuts">
+          <small v-if="!more && !playing && !path.automatic && turn.length<=1" class="next-hint">遇到下一次选择时，会自动停下来。</small>
+          <div v-if="more && !playing" class="chat-shortcuts">
+            <button :disabled="busy||typing" @click="act(last.month+1)"><StepForward/>推进一个月</button>
+            <button :disabled="busy||typing" @click="act(data.horizon)"><FastForward/>{{path.automatic?'自动推演到终点':'跳到下一次选择'}}</button>
             <button :disabled="busy||playing||typing" @click="act(yearEnd)"><Clock3/>推进至第 {{yearEnd/12}} 年末</button>
             <button :disabled="busy||typing" @click="emit('navigate','letters')"><MessageCircle/>问问未来</button>
           </div>

@@ -29,14 +29,16 @@
 .chat-inner,.chat-dock{margin:0 auto;width:100%;padding:0 clamp(16px,2.1vw,32px)}
 .chat-inner{padding-block:24px 16px}
 .chat-dock{flex:none;position:relative;padding-block:14px 16px;max-height:50%;background:#fbfbf8;border-top:1px solid var(--edge)}
-.chat-dock:has(.chat-reply){overflow:auto}
+.chat-dock:has(.chat-reply,.chat-shortcuts){overflow:auto}
 .chat-dock .jump-now{margin:0 auto 8px;border-radius:16px;padding:4px 12px;font-size:12px;background:#dfece4;color:#254e3a}
 .chat-dock .error{margin:0 0 10px;color:#983f34}
 .reply-steps,.chat-shortcuts,.finish-chat,.mobile-tip,.receipt{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
 .reply-steps button,.switch-chat,.finish-chat .primary{border-radius:22px;background:#edeee8;padding:10px 16px;font-size:14px;gap:6px;color:#35483b}
 .reply-steps .continue,.finish-chat .primary{background:#345f4e;color:white}
 .chat-conversation .continue:hover:enabled,.chat-conversation .finish-chat .primary:hover:enabled{background:#294c40;color:white}
-.chat-shortcuts{gap:20px;margin-top:8px}
+.chat-shortcuts{gap:4px 20px;margin-top:8px}
+.game .chat-dock .next-hint{color:var(--soft);text-align:center;font-size:12px;margin-top:7px}
+.reply-steps button[aria-expanded=true] svg{transform:rotate(90deg)}
 .chat-shortcuts button,.game .chat-dock .mobile-tip,.receipt{font-size:12px;color:var(--soft)}
 .game .chat-dock .mobile-tip{display:flex;margin-top:6px}
 .chat-shortcuts svg{width:14px}
@@ -69,12 +71,11 @@
  .chat-inner{padding:14px 14px 10px}
 }
 @media(max-width:540px){
- .reply-steps{gap:5px}
- .reply-steps button{font-size:13px;padding:9px 10px}
+ .reply-steps{gap:10px}
+ .reply-steps button{font-size:14px;min-height:44px;padding:9px 16px}
  .chat-dock .finish-chat .primary{font-size:14px;padding:10px 17px}
  .game .chat-dock .mobile-tip{margin-top:2px}
 }
-@media(max-width:390px){.reply-steps button svg{display:none}.reply-steps button{padding-inline:7px}}
 @media(max-height:560px){
  .chat-head{padding-block:2px;min-height:45px}
  .chat-dock{overflow:auto;padding-block:7px}

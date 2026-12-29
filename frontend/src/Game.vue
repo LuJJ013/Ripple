@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,ref,watch,nextTick} from 'vue'
-import {ArrowRight,GitFork,MessagesSquare,X} from '@lucide/vue'
+import {ArrowLeft,ArrowRight,ChevronDown,GitFork,MessagesSquare,X} from '@lucide/vue'
 import type {Save} from './archive'
 import {maxYears} from './archive'
 import {usePlay} from './usePlay'
@@ -27,6 +27,8 @@ const last=computed(()=>data.value?.events.at(-1))
 const subject=Array.from(origin.wish || origin.question || origin.present || '从眼下的一件小事开始')
 const focus=subject.length>48 ? subject.slice(0,48).join('')+'…' : subject.join('')
 const drafting=ref(false)
+const customizing=ref(false)
+const ready=computed(()=>!path.value && !!scenes.value)
 const locked=computed(()=>busy.value || playing.value || drafting.value)
 const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
@@ -56,6 +58,7 @@ function preferences(){
   panel.value?.showModal()
 }
 const demoFirst=computed(()=>!!props.preview && through.value===1 && !!data.value?.pending)
+const backToPlay=computed(()=>view.value==='fork' || (props.preview && view.value==='parallel'))
 function adjustHours(){
   if(inChat.value) panel.value?.close()
   advance(through.value+1,undefined,hours.value)
@@ -65,8 +68,10 @@ function decide(id:string){
   return advance(through.value+1,id)
 }
 const full=computed(()=>paths(props.save).length>=maxPaths)
-const tabs=ref<HTMLElement>()
 const choiceMonth=ref<number>()
+function top(){
+  nextTick(()=>window.scrollTo({top:0}))
+}
 function go(tab:typeof view.value,month?:number){
   if(busy.value) return
   pause()
@@ -74,14 +79,14 @@ function go(tab:typeof view.value,month?:number){
   error.value=''
   choiceMonth.value=month
   view.value=tab
-  nextTick(()=>tabs.value?.scrollIntoView({block:'nearest'}))
+  top()
 }
 function show(p:Path,tab:typeof view.value){
   scenario.value=p.scenario
   years.value=p.years
   automatic.value=p.automatic
   view.value=tab
-  nextTick(()=>tabs.value?.scrollIntoView({block:'nearest'}))
+  top()
 }
 function createBranch(choice:Alternative){
   act(async signal=>{
@@ -146,22 +151,27 @@ function drop(p:Path){
 </script>
 
 <template>
-  <section class="game" :class="{'chat-mode':inChat}">
+  <section class="game" :class="{'chat-mode':inChat,'quiet-start':ready && !customizing,'revisit':view==='fork'}">
     <component :is="inChat?'dialog':'div'" ref="panel" :class="inChat?'chat-settings':'game-top'"
       :aria-label="inChat?'推演设置':undefined">
     <div v-if="inChat" class="spread"><b>推演设置</b>
       <button aria-label="关闭设置" @click="panel?.close()"><X/></button>
     </div>
+    <div v-if="backToPlay" class="spread">
+      <button class="back-play" :disabled="busy" @click="go('play')"><ArrowLeft/>返回当前推演</button>
+      <button v-if="preview && view==='parallel'" class="link" :disabled="busy" @click="emit('leave')">换成我的起点 →</button>
+    </div>
+    <template v-else>
     <div class="spread sample-banner" v-if="preview">
-      <span>{{demoFirst?'试玩 · 选一条路，后续交给人物，直接看一年后。':'试玩 · 点「如果当时」就能走另一条路。离开即清除。'}}</span>
+      <span>{{demoFirst?'试玩 · 选一条路，直接看一年后。':'试玩 · 点「如果当时」就能走另一条路。离开即清除。'}}</span>
       <button class="link" @click="emit('leave')">换成我的起点 →</button>
     </div>
     <div class="spread heading">
       <div>
-        <div class="kicker">{{path?path.name+'　/　第 '+Math.ceil(through/12)+' 年':'出发之前　/　'+save.date}}</div>
+        <div class="kicker">{{path?path.name+'　/　第 '+Math.ceil(through/12)+' 年':'你的起点　/　'+save.date}}</div>
         <h1>{{focus}}</h1>
       </div>
-      <details class="profile-card">
+      <details v-if="!ready || customizing" class="profile-card">
         <summary>起点档案</summary>
         <div class="sheet">
           <p v-if="origin.age">{{origin.age}} 岁</p>
@@ -183,9 +193,9 @@ function drop(p:Path){
         </div>
       </details>
     </div>
-    <nav v-if="data && !demoFirst" ref="tabs" class="segments tabs" aria-label="时间线视图">
+    <nav v-if="data && !demoFirst" class="segments tabs" aria-label="时间线视图">
       <button :aria-pressed="view==='play'" :disabled="busy" @click="go('play')">当前推演</button>
-      <button :aria-pressed="view==='fork'" :disabled="busy" @click="go('fork')">如果当时</button>
+      <button :disabled="busy" @click="go('fork')">如果当时</button>
       <button :aria-pressed="view==='parallel'" :disabled="busy" @click="go('parallel')">平行时间线 · {{paths(save).length}}</button>
       <button :aria-pressed="view==='letters'" :disabled="busy" @click="go('letters')">问问未来</button>
     </nav>
@@ -199,7 +209,23 @@ function drop(p:Path){
       </div>
       <progress :value="through" :max="horizon" aria-label="推演进度"/>
     </div>
-    <div class="toolbar" v-if="!demoFirst && (data || scenes)">
+    <div v-if="ready" class="first-step">
+      <template v-if="!customizing">
+        <p v-if="directions">在「{{directions.a.name}}」和「{{directions.b.name}}」之间，你会怎么选？</p>
+        <p v-else>先从「{{scenes?.options.find(o=>o.id===scenario)?.name}}」开始。</p>
+        <p>假设每周有 {{conditions.weeklyHours}} 小时，往后看 {{years}} 年。</p>
+        <p>{{automatic?'这次由人物自动做决定。':'遇到选择就会停下来。挑一个想试的，随时可以回头改选。'}}</p>
+      </template>
+      <div class="actions">
+        <button v-if="!customizing" class="primary" :disabled="locked" @click="automatic?play():advance(horizon)">
+          {{automatic?'开始自动推演':'走到第一次选择'}}<ArrowRight/>
+        </button>
+        <button class="link" :disabled="locked" :aria-expanded="customizing" aria-controls="setup-options" @click="customizing=!customizing">
+          {{customizing?'收起设置':'调整推演设置'}}<ChevronDown/>
+        </button>
+      </div>
+    </div>
+    <div class="toolbar" v-if="!demoFirst && (data || (ready && customizing))">
       <label>推演时长
         <select :value="years" :disabled="locked" @change="settings($event,'years')">
           <option v-for="n in maxYears" :value="n" :key="n" :disabled="n*12<through">{{n}} 年</option>
@@ -222,21 +248,22 @@ function drop(p:Path){
     </div>
 
     </template>
+    </template>
     <div v-if="inChat" id="chat-tools"></div>
     </component>
     <p v-if="error && !inChat" class="error" role="alert">{{error}}</p>
     <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
     <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
     <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events" :month="choiceMonth"
-      :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
+      :focus="focus" :preview="preview" :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
       <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
         :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
     </Crossroads>
     <Letters v-else-if="view==='letters' && path && data" :path="path" :save="save" :events="data.events"/>
-    <Parallel v-else-if="view==='parallel' && path && data" :path="path" :save="save" :events="data.events"
+    <Parallel v-else-if="view==='parallel' && path && data" :path="path" :save="save" :events="data.events" :preview="preview"
       :busy="busy" @activate="switchPath" @drop="drop" @rename="rename" @fork="go('fork')"/>
     <template v-else>
-    <div class="stage-grid" v-if="!path && scenes">
+    <div class="stage-grid" id="setup-options" v-if="!path && scenes" v-show="customizing">
       <fieldset class="sheet setup" :disabled="locked">
         <span class="eyebrow">01　这次想探索什么？</span>
         <div class="segments">
@@ -275,7 +302,7 @@ function drop(p:Path){
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
         <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
-        <button class="link" @click="go('letters')">读一封来自未来的信</button>
+        <button v-if="!preview" class="link" @click="go('letters')">读一封来自未来的信</button>
       </template>
       <template #extra>
         <details class="intervene" v-if="!done && !data.pending" @toggle="($event.target as HTMLDetailsElement).open && pause()">
@@ -291,13 +318,13 @@ function drop(p:Path){
       </template>
     </component>
     </template>
-    <Teleport :key="String(inChat)" to="#chat-tools" :disabled="!inChat">
+    <Teleport v-if="view!=='fork'" :key="String(inChat)" to="#chat-tools" :disabled="!inChat">
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
-    <Vault v-if="!preview" :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
+    <Vault v-if="!preview && (!ready || customizing)" :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
     <div v-if="!preview" class="actions manage">
       <button :disabled="locked" @click="rememberSetup();emit('home')">返回列车首页</button>
-      <button :disabled="locked" @click="emit('edit')">修改起点</button>
-      <button :disabled="locked" @click="emit('erase')">删除档案</button>
+      <button v-if="!ready || customizing" :disabled="locked" @click="emit('edit')">修改起点</button>
+      <button v-if="!ready || customizing" :disabled="locked" @click="emit('erase')">删除档案</button>
     </div>
     </Teleport>
   </section>
