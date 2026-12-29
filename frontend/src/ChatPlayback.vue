@@ -3,18 +3,22 @@ import {computed,nextTick,onMounted,onUnmounted,ref,watch} from 'vue'
 import {ArrowDown,ArrowRight,ChevronRight,Clock3,FastForward,History,MessageCircle,
   Pause,Play,RotateCcw,SlidersHorizontal,StepForward,X,Compass,Footprints} from '@lucide/vue'
 import {chosen,type Moment,type Path,type Result} from './path'
+import type {Origin} from './archive'
+import MonthScene from './MonthScene.vue'
 import FreeAction from './FreeAction.vue'
 import './chat.css'
 
-const props=defineProps<{data:Result;path:Path;busy:boolean;playing:boolean;preview?:boolean;
+const props=defineProps<{data:Result;path:Path;origin:Origin;busy:boolean;playing:boolean;preview?:boolean;
   age?:string;focus?:string;error?:string}>()
 const emit=defineEmits<{answer:[id:string];step:[through:number];play:[];pause:[];fork:[month:number];
   settings:[];timeline:[];leave:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
 const events=computed(()=>props.data.events)
 const last=computed(()=>events.value.at(-1)!)
+const reading=ref<number>()
+const sceneMonth=computed(()=>reading.value ?? last.value.month)
 const changes=computed(()=>{
-  const previous=events.value.at(-2)?.after
-  const now=last.value.after
+  const previous=events.value[sceneMonth.value-2]?.after
+  const now=events.value[sceneMonth.value-1].after
   return [
     {name:'精力',value:now.energy,limit:6,delta:now.energy-(previous?.energy??now.energy)},
     {name:'准备',value:now.preparation,limit:10,delta:now.preparation-(previous?.preparation??now.preparation)},
@@ -50,6 +54,7 @@ function budget(id:string){
 function bottom(){
   const el=stream.value
   follow.value=true
+  reading.value=undefined
   if(!el) return
   const prompt=el.querySelector('.waiting-message .fork-title')
   el.scrollTop=el.scrollHeight
@@ -60,7 +65,23 @@ function bottom(){
 }
 function checkPosition(){
   const el=stream.value
-  if(el) follow.value=el.scrollHeight-el.clientHeight-el.scrollTop<56
+  if(!el) return
+  follow.value=el.scrollHeight-el.clientHeight-el.scrollTop<56
+  if(follow.value){
+    reading.value=undefined
+    return
+  }
+  // Match the month near the top of the reading area, even on a long replay.
+  const rows=months.value?.querySelectorAll<HTMLElement>('[data-month]')
+  if(!rows?.length) return
+  const at=el.getBoundingClientRect().top+Math.min(80,el.clientHeight*.25)
+  let low=0,high=rows.length-1
+  while(low<high){
+    const mid=Math.floor((low+high)/2)
+    if(rows[mid].getBoundingClientRect().bottom<at) low=mid+1
+    else high=mid
+  }
+  reading.value=Number(rows[low].dataset.month)
 }
 function locate(m:number){
   if(!props.busy) emit('pause')
@@ -103,7 +124,9 @@ onUnmounted(()=>observer?.disconnect())
 </script>
 
 <template>
-  <div class="chat-messenger" :class="{choosing:pending?.options[0]?.id==='A'}">
+  <div class="chat-messenger" :class="{choosing:pending?.options[0]?.id==='A','with-scene':last.month>1}">
+    <MonthScene v-if="last.month>1" mode="chat" :origin="origin" :path="path" :events="events"
+      :month="sceneMonth" @pause="emit('pause')"/>
     <div class="chat-conversation">
       <div class="chat-head">
         <img src="/fork.svg" alt="" class="chat-portrait">
@@ -115,11 +138,11 @@ onUnmounted(()=>observer?.disconnect())
         <button :disabled="busy" class="gear" aria-label="推演设置与菜单" @click="emit('settings')"><SlidersHorizontal/></button>
       </div>
       <div class="meter-mobile"><i :style="{width:100*last.month/data.horizon+'%'}"></i></div>
-      <div class="pulse" role="group" :aria-label="'第 '+last.month+' 个月的状态与当月变化'">
-        <span>第 {{last.month}} 月</span>
+      <div class="pulse" role="group" :aria-label="'第 '+sceneMonth+' 个月的状态与当月变化'">
+        <span>第 {{sceneMonth}} 月</span>
         <div v-for="item in changes" :key="item.name">
           {{item.name}} <strong>{{item.value}}</strong>{{item.limit?'/'+item.limit:'h'}}
-          <b v-if="item.delta" :key="last.month" :class="{loss:item.delta<0}">{{item.delta>0?'+':''}}{{item.delta}}</b>
+          <b v-if="item.delta" :key="sceneMonth" :class="{loss:item.delta<0}">{{item.delta>0?'+':''}}{{item.delta}}</b>
         </div>
       </div>
       <div ref="stream" class="chat-scroll" @scroll.passive="checkPosition" tabindex="0" aria-label="推演消息">

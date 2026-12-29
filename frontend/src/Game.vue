@@ -266,7 +266,7 @@ function drop(p:Path){
         <button class="line-button" v-if="automatic && years>1" @click="advance(horizon)">自动推演到终点 <ArrowRight/></button>
       </fieldset>
     </div>
-    <component :is="inChat?ChatPlayback:Playback" v-if="data && path"
+    <component :is="inChat?ChatPlayback:Playback" v-if="data && path" :origin="origin"
         v-bind="inChat?{focus,preview,age:origin.age,error}:{}"
         v-on="inChat?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">

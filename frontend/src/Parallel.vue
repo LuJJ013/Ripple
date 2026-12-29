@@ -4,6 +4,7 @@ import {chosen,restorePath,message,type Path,type Moment} from './path'
 import type {Save} from './archive'
 import {firstDifference} from './branches'
 import MonthMap from './MonthMap.vue'
+import MonthScene from './MonthScene.vue'
 
 const props=defineProps<{path:Path;save:Save;events:Moment[];busy:boolean}>()
 const emit=defineEmits<{activate:[p:Path];rename:[name:string];drop:[p:Path];fork:[]}>()
@@ -90,8 +91,10 @@ watch(other,async(p,_,cleanup)=>{
     <div class="side-by-side">
       <article v-for="(e,i) in pair" :key="i" class="sheet">
         <span class="eyebrow">{{i?other.name:path.name}}</span>
+        <MonthScene mode="compare" :origin="save.origin" :path="i?other:path"
+          :events="i?events:props.events" :month="index"/>
         <h3>{{chosen(e)}}</h3>
-        <p v-if="e.after.direction">方向 · {{e.after.direction}}</p>
+        <p v-if="e.after.direction && e.after.direction!==chosen(e)">方向 · {{e.after.direction}}</p>
         <p v-if="e.after.life" class="phase">{{e.after.life.phase}} · 压力 {{e.after.life.stress}}</p>
         <small>{{e.context}}{{e.decision?(e.automatic?' · 人物决定':' · 我的选择'):''}}</small>
         <p>{{e.text}}</p>

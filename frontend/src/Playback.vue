@@ -5,8 +5,10 @@ import {chosen,type Result,type Path,type Moment} from './path'
 import MonthMap from './MonthMap.vue'
 import LifePanel from './LifePanel.vue'
 import FreeAction from './FreeAction.vue'
+import MonthScene from './MonthScene.vue'
+import type {Origin} from './archive'
 
-const props=defineProps<{data:Result;path:Path;playing:boolean;busy:boolean}>()
+const props=defineProps<{data:Result;path:Path;origin:Origin;playing:boolean;busy:boolean}>()
 const emit=defineEmits<{pause:[];answer:[id:string];step:[through:number];play:[];fork:[month:number]}>()
 const list=computed(()=>props.data.events)
 const last=computed(()=>list.value.at(-1)!)
@@ -63,6 +65,8 @@ function budget(id:string){
             <button :disabled="!viewed" aria-label="下个月" @click="inspect(current.month+1)"><ChevronRight/></button>
           </div>
         </div>
+        <MonthScene v-if="through>1" mode="entry" :path="path" :origin="origin"
+          :events="list" :month="current.month" @pause="emit('pause')"/>
         <h2>{{current.title}}</h2>
         <p v-if="stats.direction" class="eyebrow">正在走 · {{stats.direction}}</p>
         <small>{{current.context}}</small>

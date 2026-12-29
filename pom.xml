@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.jjlu</groupId>
     <artifactId>whatif</artifactId>
-    <version>2.3.0</version>
+    <version>2.4.0</version>
     <name>WhatIf</name>
     <description>A text-based life simulator starting from today</description>
     <properties>

@@ -10,6 +10,17 @@ type SetupDraft={
 // 仅用于在本页往返起点访谈。未确认的草稿不进存档，也不与试玩共享。
 let draft:SetupDraft|undefined
 
+// Keep two explicit short alternatives as editable labels in the generic template.
+// A question with more context needs the user's own wording in the direction editor.
+function namedAlternatives(question:string){
+  const parts=question.trim().replace(/[？?]$/,'').split(/\s*[，,]?\s*还是\s*/)
+  if(parts.length!==2) return
+  const a=parts[0].replace(/^(?:我)?(?:最近)?(?:在犹豫|在纠结|犹豫|纠结|应该|该|想要|想|要不要|要)?/,'').trim()
+  const b=parts[1].trim()
+  if(a===b || [a,b].some(v=>v.length<2 || v.length>24 || /[，,。；;！？!?\n]|或者/.test(v))) return
+  return {a,b}
+}
+
 export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
   const path=computed(()=>pathOf(read()))
   const initial=read()
@@ -54,6 +65,13 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
     const studyJob=(scene==='WORK'||scene==='STUDY') && /考研|读研|升学/.test(focus) && /工作|就业|求职/.test(focus)
     const saved=reset?undefined:routes[scene]?.pair
     directions.value=saved?.directions ?? JSON.parse(JSON.stringify(scenes.value.directions[scene]))
+    if(scene==='GENERAL' && !saved && !reset && directions.value){
+      const pair=namedAlternatives(initial.origin.question)
+      if(pair){
+        directions.value.a.name=pair.a
+        directions.value.b.name=pair.b
+      }
+    }
     life.value.a=saved?.a ?? (studyJob?'STUDY':scene)
     life.value.b=saved?.b ?? (studyJob?'WORK':scene==='MOVE'||scene==='WORK'?'GENERAL':scene)
     life.value.extraA=routes[scene]?.pair?.extraA

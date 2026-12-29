@@ -1,5 +1,15 @@
 .game.chat-mode{--cyan:#b8d7c2;--dim:#c8c6bb;--hair:var(--line)}
 .game .chat-messenger{display:block;background:#23231f;border-color:var(--line);box-shadow:0 18px 60px #130f0b42}
+.game .chat-messenger.with-scene{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.with-scene .pulse{gap:clamp(12px,3vw,42px)}
+.with-scene .chat-head{padding:14px 18px;gap:10px}
+.with-scene .chat-head button{flex:none}
+.game .with-scene .fork-title,.game .chat-end{background:#f6e7cd0c;border:1px solid var(--line)}
+.game .with-scene .fork-title :is(h2,p){max-width:100%}
+@media(max-width:900px){
+ .game .chat-messenger.with-scene{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+ .with-scene .chat-head{padding:10px 13px}
+}
 .game .chat-conversation{height:100%;background:linear-gradient(150deg,#20221f,#302e28)}
 .game .chat-head,.game .chat-settings{background:#242520}
 .game .chat-head button,.game .date-rule,.game .quick-options small{color:var(--dim)}
@@ -40,7 +50,6 @@
 .fork-cards button small{color:var(--dim);font-size:14px;font-weight:400}
 .echo{font-size:16px;margin:10px auto}
 .echo button{margin:auto;color:var(--cyan);font-size:13px}
-.game .chat-end{background:linear-gradient(#191814bc,#191814f5),url(/train/river.png) center 69%/cover}
 /* Give the decision a full frame when the preceding message would be cut in half. */
 .choosing .chat-scroll{container-type:size}
 @container (max-height:550px){
