@@ -1,6 +1,5 @@
 .playingPage{width:min(1120px,100%);padding:0 32px;margin:auto;position:relative;--gold:#f3d7a7;--muted:#c8c4bc;--line:#f7ebd531;--input:#161713a8}
-body:has(.playingPage)::before{position:fixed;inset:0;width:100%;height:auto;background:url(/train/carriage.png) center/cover}
-body:has(.playingPage)::after{background:linear-gradient(105deg,#171813e8 20%,#201e19a6 100%),linear-gradient(0deg,#19171380,transparent 70%);position:fixed;inset:0;height:auto}
+body:has(.playingPage)::before,body:has(.playingPage)::after{display:none}
 .playingPage header{padding:25px 0 32px;height:auto}
 .playingPage footer{padding:25px 0}
 .playingPage section{width:100%;margin:0;overflow-wrap:anywhere;min-width:0}

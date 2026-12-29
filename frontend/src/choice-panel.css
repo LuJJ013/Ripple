@@ -1,4 +1,4 @@
-/* The room, the train view and its lighting stay behind all three treatments. */
+/* All three treatments share the current choice's scene. */
 .choice-panel{
   --white:#faf9f4;--soft:#deddd6;--ink:#213942;
   color:var(--white);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;

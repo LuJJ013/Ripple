@@ -5,6 +5,8 @@ import {ArrowDown,ArrowRight,ChevronDown,ChevronRight,Clock3,FastForward,History
 import {chosen,type Moment,type Path,type Result} from './path'
 import type {Origin} from './archive'
 import MonthScene from './MonthScene.vue'
+import StoryBackdrop from './StoryBackdrop.vue'
+import {settingPhotos} from './scenery'
 import {useChatDelivery} from './useChatDelivery'
 import FreeAction from './FreeAction.vue'
 import './chat.css'
@@ -19,6 +21,9 @@ const last=computed(()=>events.value.at(-1)!)
 const reading=ref<number>()
 const sceneMonth=computed(()=>reading.value ?? last.value.month)
 const pending=computed(()=>shown.value.pending)
+const hovered=ref<string>()
+const peek=computed(()=>typing.value ? undefined : pending.value?.options.find(o=>o.id===hovered.value))
+const setting=computed(()=>settingPhotos(props.path,props.origin,events.value[sceneMonth.value-1],peek.value?.id))
 const demoChoice=computed(()=>props.preview && pending.value?.month===2)
 const done=computed(()=>last.value.month===shown.value.horizon)
 const yearEnd=computed(()=>12*(Math.floor(last.value.month/12)+1))
@@ -120,7 +125,7 @@ function nudge(){
   thinking.value=!thinking.value
   nextTick(()=>{if(thinking.value) months.value?.querySelector('.aside-note')?.scrollIntoView({block:'center'});else bottom()})
 }
-watch(()=>pending.value?.month,()=>thinking.value=false)
+watch(()=>pending.value?.month,()=>{thinking.value=false;hovered.value=undefined})
 watch(()=>[last.value.month,pending.value?.month,done.value,typing.value],()=>{
   if(follow.value) nextTick(bottom)
 })
@@ -135,13 +140,15 @@ onUnmounted(()=>observer?.disconnect())
 </script>
 
 <template>
+  <StoryBackdrop :photos="setting"/>
   <div class="chat-messenger" :class="{'with-scene':last.month>1}">
     <div class="scene-column">
-      <MonthScene v-if="last.month>1" mode="chat" :origin="origin" :path="path" :events="events"
+      <MonthScene v-if="last.month>1 && !peek" mode="chat" :origin="origin" :path="path" :events="events"
         :month="sceneMonth" @pause="emit('pause')"/>
       <div v-else class="departure">
-        <span>{{preview?'试玩故事':'那时的我'}}</span>
-        <strong>{{preview?'海边的一年':focus}}</strong>
+        <StoryBackdrop inline :photos="setting"/>
+        <span>{{peek?'如果我选择':preview?'试玩故事':'那时的我'}}</span>
+        <strong>{{peek?.label ?? (preview?'海边的一年':focus)}}</strong>
       </div>
     </div>
     <div class="chat-conversation">
@@ -211,7 +218,9 @@ onUnmounted(()=>observer?.disconnect())
                 <button :disabled="busy" @click="answer('AUTO')">这次仍交给人物决定 <ArrowRight/></button>
               </div>
               <div :class="pending.options[0].id==='A'?'fork-cards':'quick-options'" role="group" aria-label="选择回复">
-                <button v-for="opt in pending.options" :key="opt.id" :disabled="busy" @click="answer(opt.id)">
+                <button v-for="opt in pending.options" :key="opt.id" :disabled="busy" @click="answer(opt.id)"
+                  @pointerenter="$event.pointerType==='mouse' && (hovered=opt.id)" @pointerleave="hovered=undefined"
+                  @focus="hovered=opt.id" @blur="hovered=undefined">
                   <span>{{opt.label}}<small>{{opt.tradeoff}}{{budget(opt.id)}}</small></span>
                   <ArrowRight/>
                 </button>

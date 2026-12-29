@@ -66,9 +66,12 @@ function detail(label:string,scene:Scene):Photo|undefined {
   if(/写作|写小说|写日记|写书/.test(text)) return 'plan'
 }
 
-export function photoFor(path:Path,m:Moment,origin:Origin):Photo {
+type Setting=Pick<Path,'scenario'|'directions'|'life'>
+
+export function photoFor(path:Setting,m:Moment|undefined,origin:Origin,preview?:string):Photo {
   // A submitted AUTO is resolved by Java to the actual selected option for that month.
-  switch(m.selected ?? m.action){
+  const action=preview ?? m?.selected ?? m?.action
+  switch(action){
     case 'REST':case 'BLOCKED':return 'rest'
     case 'PLAN':case 'INTERRUPTED':return 'plan'
     case 'TOOLS':return 'tools'
@@ -76,15 +79,16 @@ export function photoFor(path:Path,m:Moment,origin:Origin):Photo {
     case 'WAIT':return 'plan'
   }
   if(!path.directions){
-    const scene=m.after.life?.scene ?? path.scenario
+    const scene=m?.after.life?.scene ?? path.scenario
     return detail(origin.wish || origin.question || origin.present,scene) ?? defaults[scene]
   }
   const route=path.directions
-  const key=m.selected==='A'?'a':m.selected==='B'?'b':
-    m.after.direction===route.a.name.trim()?'a':m.after.direction===route.b.name.trim()?'b':undefined
+  const key=action==='A'?'a':action==='B'?'b':
+    m?.after.direction===route.a.name.trim()?'a':m?.after.direction===route.b.name.trim()?'b':undefined
   if(!key) return 'window'
   const active=route[key]
-  const scene=m.after.life?.scene ?? path.life?.[key] ?? path.scenario
+  // A proposed switch belongs to the new route, even when the recorded month followed the other one.
+  const scene=(preview===undefined ? m?.after.life?.scene : undefined) ?? path.life?.[key] ?? path.scenario
   const specific=detail(active.name,scene)
   if(specific && specific!==defaults[scene]) return specific
   if(scene==='GENERAL'){
@@ -95,4 +99,12 @@ export function photoFor(path:Path,m:Moment,origin:Origin):Photo {
   }
   if(active.pace==='FLEXIBLE') return flexible[scene] ?? defaults[scene]
   return defaults[scene]
+}
+
+export function settingPhotos(path:Setting,origin:Origin,m?:Moment,preview?:string):Photo[]{
+  if(path.directions && !preview && !m?.after.direction){
+    const a=photoFor(path,m,origin,'A'),b=photoFor(path,m,origin,'B')
+    return a===b?[a]:[a,b]
+  }
+  return [photoFor(path,m,origin,preview)]
 }

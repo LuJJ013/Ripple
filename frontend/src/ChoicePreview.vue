@@ -7,6 +7,8 @@ import {chosen,message,replay,type Moment,type Path} from './path'
 import {fork,type Alternative} from './branches'
 import Crossroads from './Crossroads.vue'
 import MonthScene from './MonthScene.vue'
+import StoryBackdrop from './StoryBackdrop.vue'
+import {photoFor} from './scenery'
 import './game.css'
 
 const props=defineProps<{design:Design}>()
@@ -67,6 +69,7 @@ function apply(){
     <section class="game revisit">
       <p v-if="error" role="alert" class="error">{{error}} <button v-if="!events.length" @click="load()">重新连接</button></p>
       <div v-if="result" class="outcome">
+        <StoryBackdrop :photos="[photoFor(result.path,result.events[1],origin)]"/>
         <MonthScene mode="entry" :path="result.path" :origin="origin" :events="result.events" :month="2"/>
         <div>
           <small>第 2 个月 · {{origin.wish}}</small>

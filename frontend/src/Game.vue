@@ -13,6 +13,8 @@ import Crossroads from './Crossroads.vue'
 import Outlook from './Outlook.vue'
 import Parallel from './Parallel.vue'
 import Letters from './Letters.vue'
+import StoryBackdrop from './StoryBackdrop.vue'
+import {settingPhotos} from './scenery'
 import Vault from './Vault.vue'
 import {activate,fork,paths,type Alternative} from './branches'
 import {message,maxPaths,replay,restorePath,type Path} from './path'
@@ -40,6 +42,11 @@ function preferredChat(){
 const chat=ref(preferredChat())
 const panel=ref<HTMLDialogElement>()
 const inChat=computed(()=>!!(chat.value && view.value==='play' && path.value && data.value))
+const setting=computed(()=>settingPhotos(path.value ?? {
+  scenario:scenario.value ?? 'GENERAL',directions:directions.value,life:life.value
+},origin,last.value))
+const hasScene=computed(()=>view.value==='play' ? !!(path.value && data.value) :
+  view.value==='fork' && data.value?.events.some(e=>e.decision))
 // Only a fresh start gets the opening message. Reloading or switching views is silent.
 const greet=ref(!!props.preview || !through.value)
 watch(data,()=>{greet.value=false},{once:true,flush:'post'})
@@ -152,6 +159,7 @@ function drop(p:Path){
 
 <template>
   <section class="game" :class="{'chat-mode':inChat,'quiet-start':ready && !customizing,'revisit':view==='fork'}">
+    <StoryBackdrop v-if="!hasScene" :photos="setting"/>
     <component :is="inChat?'dialog':'div'" ref="panel" :class="inChat?'chat-settings':'game-top'"
       :aria-label="inChat?'推演设置':undefined">
     <div v-if="inChat" class="spread"><b>推演设置</b>

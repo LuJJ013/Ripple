@@ -35,7 +35,7 @@ function branch(mode:'manual'|'matched'){
     <p>回到推演，做完一次决定，就能从这里走另一条路。</p>
   </div>
   <template v-else>
-    <ChoicePanel :design="design" :full="full" @manage="emit('manage')" :path="path" :origin="origin" :point="point" :points="points"
+    <ChoicePanel :key="month" :design="design" :full="full" @manage="emit('manage')" :path="path" :origin="origin" :point="point" :points="points"
       :options="options" :focus="focus" :answer="answer" :busy="busy" :more="more" :compare="compareFirst"
       :demo="preview" :following="events[month]" :advanced="!!$slots.default && month<path.years*12"
       @select="selection=$event" @month="month=$event" @more="more=!more" @go="branch(compareFirst?'matched':'manual')"/>

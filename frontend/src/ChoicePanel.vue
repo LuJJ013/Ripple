@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed,ref} from 'vue'
 import {ArrowRight,ChevronDown,History,TrainFront,MoveRight} from '@lucide/vue'
 import {chosen,maxPaths,type Moment,type Path,type Option} from './path'
 import type {Origin} from './archive'
 import type {Design} from './choiceDesign'
 import {photoFor} from './scenery'
 import ScenePhoto from './ScenePhoto.vue'
+import StoryBackdrop from './StoryBackdrop.vue'
 
 const props=defineProps<{
   design:Design;path:Path;origin:Origin;point:Moment;points:Moment[];options:Option[]
@@ -27,17 +28,12 @@ function glint(event:PointerEvent){
   const box=target.getBoundingClientRect()
   target.style.setProperty('--light-x',((event.clientX-box.left)/box.width*100)+'%')
 }
-// The label belongs to the proposed action. An A/B alternative can use a different
-// scene from the one recorded in the original month, even before it is replayed.
-function picture(id:string){
-  const after=props.point.after
-  const side=id==='A'?'a':id==='B'?'b':undefined
-  const life=side && after.life ? {...after.life,scene:props.path.life?.[side] ?? null} : after.life
-  return photoFor(props.path,{...props.point,selected:id,after:{...after,life}},props.origin)
-}
+const hovered=ref<string>()
+const picture=(id:string)=>photoFor(props.path,props.point,props.origin,id)
 </script>
 
 <template>
+  <StoryBackdrop :photos="[picture(hovered ?? answer ?? '')]"/>
   <div :class="['choice-panel','design-'+design,{many,solo:options.length===1,picked:answer}]" :key="point.month">
     <div class="question">
       <div class="scene-id">
@@ -70,6 +66,8 @@ function picture(id:string){
       <div class="junction" aria-hidden="true" v-if="design==='c'"></div>
       <component :is="options.length===1?'div':'button'" v-for="(o,i) in options" :key="o.id" :class="['route',{current:answer===o.id}]"
         :disabled="busy || undefined" :aria-pressed="options.length===1?undefined:answer===o.id"
+        @pointerenter="$event.pointerType==='mouse' && (hovered=o.id)" @pointerleave="hovered=undefined"
+        @focus="hovered=o.id" @blur="hovered=undefined"
         @pointermove="glint" @click="options.length>1 && $emit('select',o.id)">
         <template v-if="design==='a'">
           <span class="print">

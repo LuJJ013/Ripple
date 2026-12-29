@@ -6,6 +6,8 @@ import MonthMap from './MonthMap.vue'
 import LifePanel from './LifePanel.vue'
 import FreeAction from './FreeAction.vue'
 import MonthScene from './MonthScene.vue'
+import StoryBackdrop from './StoryBackdrop.vue'
+import {settingPhotos} from './scenery'
 import type {Origin} from './archive'
 
 const props=defineProps<{data:Result;path:Path;origin:Origin;playing:boolean;busy:boolean}>()
@@ -18,6 +20,8 @@ const viewed=ref<number>()
 const current=computed(()=>list.value[(viewed.value ?? through.value)-1])
 const stats=computed(()=>current.value.after)
 const pending=computed(()=>props.data.pending)
+const hovered=ref<string>()
+watch(pending,()=>hovered.value=undefined)
 const yearEnd=computed(()=>(Math.floor(through.value/12)+1)*12)
 const decisions=computed(()=>list.value.filter(e=>e.decision))
 const history=ref<'all'|'decisions'|'results'>('decisions')
@@ -45,6 +49,7 @@ function budget(id:string){
 </script>
 
 <template>
+  <StoryBackdrop :photos="settingPhotos(path,origin,current,hovered)"/>
   <div class="stage-grid">
     <div>
       <article class="sheet entry" ref="historyBox" aria-live="polite">
@@ -91,7 +96,9 @@ function budget(id:string){
         <span class="eyebrow">第 {{pending.month}} 个月 · 等你决定</span>
         <p>{{pending.context}}</p>
         <h3>{{pending.prompt}}</h3>
-        <button v-for="(opt,i) in pending.options" :key="opt.id" :disabled="busy" @click="emit('answer',opt.id)" class="option">
+        <button v-for="(opt,i) in pending.options" :key="opt.id" :disabled="busy" @click="emit('answer',opt.id)" class="option"
+          @pointerenter="$event.pointerType==='mouse' && (hovered=opt.id)" @pointerleave="hovered=undefined"
+          @focus="hovered=opt.id" @blur="hovered=undefined">
           <span>{{String.fromCharCode(65+i)}}</span>
           <span>{{opt.label}}<small>{{opt.tradeoff}}</small><small v-if="budget(opt.id)">{{budget(opt.id)}}</small></span>
         </button>

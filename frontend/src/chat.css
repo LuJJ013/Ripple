@@ -4,9 +4,10 @@
 .chat-messenger{display:grid;grid-template-columns:minmax(0,41%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;border-radius:22px;overflow:hidden;background:#282b26;box-shadow:0 20px 75px #100f0d54}
 .scene-column{display:flex;flex-direction:column;min-height:0;position:relative}
 .scene-column .scene-chat,.departure{flex:1;min-height:0}
-.departure{display:flex;flex-direction:column;justify-content:flex-end;padding:8%;background:linear-gradient(0deg,#12170fd1,transparent 53%),url(/train/carriage.png) 66% center/cover;color:#fffbee}
-.departure span{font-size:13px;letter-spacing:2px}
-.departure strong{font:400 clamp(25px,2.4vw,35px)/1.5 Georgia,STSong,SimSun,serif;margin-top:9px;text-wrap:pretty}
+.departure{position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:8%;color:#fffbee}
+.departure:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#12170fe0,transparent 60%)}
+.departure>span{z-index:1;font-size:13px;letter-spacing:2px}
+.departure strong{z-index:1;font:400 clamp(25px,2.4vw,35px)/1.5 Georgia,STSong,SimSun,serif;margin-top:9px;text-wrap:pretty}
 .chat-conversation{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--paper);color:var(--ink);color-scheme:light}
 .chat-conversation button:hover:enabled{color:var(--accent)}
 .game .chat-conversation button:focus-visible,.chat-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -56,8 +57,9 @@
  .chat-contact strong{font-size:16px}
  .game .chat-contact small{font-size:11px}
  .scene-column{flex:none}
- .scene-column .scene-chat{flex:none;height:clamp(92px,17dvh,166px)}
- .departure{display:none}
+ .scene-column .scene-chat,.with-scene .departure{flex:none;height:clamp(92px,17dvh,166px)}
+ .departure{flex:none;height:clamp(86px,14dvh,135px);padding:0}
+ .departure:after,.departure>span,.departure strong{display:none}
  .chat-scroll,.chat-dock{background:var(--paper);color:var(--ink);color-scheme:light}
  .chat-dock{background:#fbfbf8;padding:10px 12px max(10px,env(safe-area-inset-bottom))}
  .chat-settings{padding:15px}
@@ -73,7 +75,7 @@
  .chat-head{padding-block:2px;min-height:45px}
  .chat-dock{overflow:auto;padding-block:7px}
  .chat-dock .jump-now{display:none}
- .scene-column .scene-chat{height:52px}
+ .scene-column .scene-chat,.scene-column .departure{height:52px}
  .chat-head .chat-contact small{display:none}
 }
 @media(max-width:900px) and (max-height:440px){.scene-column{display:none}}
