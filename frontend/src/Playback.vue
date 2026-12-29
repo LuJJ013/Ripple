@@ -16,7 +16,6 @@ const through=computed(()=>last.value.month)
 const done=computed(()=>through.value===props.data.horizon)
 const viewed=ref<number>()
 const current=computed(()=>list.value[(viewed.value ?? through.value)-1])
-const previous=computed(()=>list.value[current.value.month-2]?.after)
 const stats=computed(()=>current.value.after)
 const pending=computed(()=>props.data.pending)
 const yearEnd=computed(()=>(Math.floor(through.value/12)+1)*12)
@@ -25,15 +24,6 @@ const history=ref<'all'|'decisions'|'results'>('decisions')
 const visible=computed(()=>list.value.filter(e=>history.value==='all' || (history.value==='decisions'? e.decision :
   ['SUCCESS','SETBACK','REVIEW'].includes(e.action))).slice().reverse())
 const notes:Record<string,string>={SUCCESS:'跨过一步',SETBACK:'遇到阻力',REVIEW:'年末',REST:'停一停',INTERRUPTED:'意外变动',BLOCKED:'时间用完'}
-const delta=computed(()=>{
-  const from=previous.value
-  if(!from) return ''
-  const keys=[['energy','精力'],['preparation','准备'],['hoursSpent','投入时间'],['costs','工具点数']] as const
-  return keys.flatMap(([key,name])=>{
-    const change=stats.value[key]-from[key]
-    return change ? [name+' '+(change>0?'+':'')+change+(key==='hoursSpent'?' 小时':'')] : []
-  }).join('　')
-})
 const historyBox=ref<HTMLElement>()
 function inspect(m?:number){
   emit('pause')
@@ -71,27 +61,23 @@ function budget(id:string){
         <p v-if="stats.direction" class="eyebrow">正在走 · {{stats.direction}}</p>
         <small>{{current.context}}</small>
         <p class="passage">{{current.text}}</p>
-        <div class="evidence">
-          <b>为什么会这样</b>
-          <p>{{current.reason}}</p>
-          <button class="link" v-if="current.causeMonth" @click="inspect(current.causeMonth)">
-            回看第 {{current.causeMonth}} 个月 · {{list[current.causeMonth-1].title}} ←
-          </button>
-        </div>
-        <p v-if="delta" class="delta">{{delta}}</p>
+        <button class="link" v-if="current.causeMonth" @click="inspect(current.causeMonth)">
+          回看第 {{current.causeMonth}} 个月 · {{list[current.causeMonth-1].title}} ←
+        </button>
         <button v-if="current.decision" class="link" :disabled="busy" @click="emit('fork',current.month)">
           第 {{current.month}} 个月 · 换个选择试试 <ArrowRight/>
         </button>
         <button class="link" v-if="viewed" @click="inspect()">回到当前月份 <ArrowRight/></button>
       </article>
-      <div class="metrics">
-        <span><Flag/>完成阶段 <strong>{{stats.completed}}</strong></span>
-        <span><Clock3/>投入 <strong>{{stats.hoursSpent}}h</strong></span>
-        <span><Leaf/>停顿 <strong>{{stats.restMonths}} 月</strong></span>
-      </div>
-      <LifePanel v-if="stats.life && path.life" :month="current.month" :events="list" :config="path.life" @inspect="inspect"/>
       <details class="stats" @toggle="($event.target as HTMLDetailsElement).open && emit('pause')">
-        <summary>第 {{current.month}} 个月的状态</summary>
+        <summary>查看第 {{current.month}} 个月的推演数据</summary>
+        <p>{{current.reason}}</p>
+        <div class="metrics">
+          <span><Flag/>完成阶段 <strong>{{stats.completed}}</strong></span>
+          <span><Clock3/>投入 <strong>{{stats.hoursSpent}}h</strong></span>
+          <span><Leaf/>停顿 <strong>{{stats.restMonths}} 月</strong></span>
+        </div>
+        <LifePanel v-if="stats.life && path.life" :month="current.month" :events="list" :config="path.life" @inspect="inspect"/>
         <p>下一步 · {{stats.target}}</p>
         <p>精力 {{stats.energy}} / 6　准备度 {{stats.preparation}} / 10　受阻 {{stats.setbacks}} 次</p>
         <p>每周可用 {{stats.weeklyHours}} 小时　额外开支 {{stats.costs}} 点　协作 {{stats.meetings}} 次</p>
@@ -126,13 +112,9 @@ function budget(id:string){
       </div>
       <div v-else class="sheet finish">
         <span class="eyebrow">走过 {{path.years}} 年 · 这条路的结尾</span>
-        <h3>{{last.after.completed ? '跨过了 '+last.after.completed+' 个阶段' : '有些事还没等到结果'}}</h3>
-        <p v-if="last.after.direction">此刻的方向 · {{last.after.direction}}</p>
-        <p v-if="last.after.life">走到了「{{last.after.life.phase}}」，共留下 {{last.after.life.totalSpare}} 小时空闲时间<template v-if="path.life?.family">、{{last.after.life.totalFamily}} 小时陪伴时间</template>。有 {{last.after.life.highStressMonths}} 个月压力达到 60。</p>
-        <p>在 {{decisions.length}} 次选择里，你亲自决定了 {{decisions.filter(e=>!e.automatic).length}} 次。投入了 {{last.after.hoursSpent}} 小时，有 {{last.after.restMonths}} 个月暂时停了下来。</p>
-        <p v-if="last.after.setbacks">有 {{last.after.setbacks}} 次没达到预期，留下的经验仍会影响接下来的尝试。</p>
-        <button v-if="list.some(e=>e.action==='SUCCESS')" class="link" @click="inspect(list.find(e=>e.action==='SUCCESS')!.month)">回看第一次完成阶段 →</button>
-        <p>还没走完的下一步是「{{last.after.target}}」。</p>
+        <h3 v-if="last.after.direction">此刻的方向 · {{last.after.direction}}</h3>
+        <p>接下来，还想试试「{{last.after.target}}」。</p>
+        <button v-if="decisions.length" class="link" @click="inspect(decisions[0].month)">回看最初的选择 →</button>
         <slot name="finish"/>
       </div>
       <slot name="extra"/>

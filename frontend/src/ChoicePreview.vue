@@ -71,7 +71,6 @@ function apply(){
         <div>
           <small>第 2 个月 · {{origin.wish}}</small>
           <h1>{{chosen(result.events[1])}}</h1>
-          <p>{{result.events[1].reason}}</p>
           <small>一个月后</small>
           <p>{{result.events[2].text}}</p>
           <button class="again" @click="change(current)"><Undo2/>再选一次</button>

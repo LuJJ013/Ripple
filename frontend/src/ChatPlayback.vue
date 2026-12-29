@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onUnmounted,ref,watch} from 'vue'
-import {ArrowDown,ArrowRight,ChevronRight,Clock3,FastForward,History,MessageCircle,
+import {ArrowDown,ArrowRight,ChevronDown,ChevronRight,Clock3,FastForward,History,MessageCircle,
   Pause,Play,RotateCcw,Ellipsis,StepForward,X,Bell,BellOff,CheckCheck} from '@lucide/vue'
 import {chosen,type Moment,type Path,type Result} from './path'
 import type {Origin} from './archive'
@@ -18,15 +18,6 @@ const events=computed(()=>shown.value.events)
 const last=computed(()=>events.value.at(-1)!)
 const reading=ref<number>()
 const sceneMonth=computed(()=>reading.value ?? last.value.month)
-const changes=computed(()=>{
-  const previous=events.value[sceneMonth.value-2]?.after
-  const now=events.value[sceneMonth.value-1].after
-  return [
-    {name:'精力',value:now.energy,limit:6,delta:now.energy-(previous?.energy??now.energy)},
-    {name:'准备',value:now.preparation,limit:10,delta:now.preparation-(previous?.preparation??now.preparation)},
-    {name:'投入',value:now.hoursSpent,limit:0,delta:now.hoursSpent-(previous?.hoursSpent??0)}
-  ]
-})
 const pending=computed(()=>shown.value.pending)
 const demoChoice=computed(()=>props.preview && pending.value?.month===2)
 const done=computed(()=>last.value.month===shown.value.horizon)
@@ -49,15 +40,14 @@ function describe(e:Moment){
     if(props.path.directions) return '那时我也拿不准。要不，先跟我走一段，看看日子过得怎么样？'
     return e.text.replace(/^你写下「.*?」。/u,'').replace(/^你/,'我')
   }
-  if(e.action==='REVIEW'){
-    const completed=e.after.completed-(events.value[e.month-13]?.after.completed ?? 0)
-    return '我翻了翻这一年的记录。'+(completed?'这一年，我完成了 '+completed+' 个阶段。':'这一年，手头的事还没做完。')+
-      '接下来，我想试试「'+e.after.target+'」。'
-  }
+  if(e.action==='REVIEW') return e.text
+  if(e.action==='DO') return '我照这个办法试了一回。接下来，想试试能不能做到「'+e.after.target+'」。'
+  if(e.action==='PLAN') return '那天我先理了理头绪，剩下的时间就留给自己了。'
+  if(e.action==='REST' && e.decision) return '我没再往日历上添事。原本留给这个计划的时间，就拿来好好歇了歇。'
   if(e.action==='DIRECTION' && e.after.life?.usedHours===0)
     return '方向定了。不过这个月没腾出时间，我还没开始。'
   const prefix='你选择'+chosen(e)+'。'
-  const text=e.text.startsWith(prefix) ? e.text.slice(prefix.length) || e.reason : e.text
+  const text=e.text.startsWith(prefix) ? e.text.slice(prefix.length) || e.title : e.text
   return text.replace(/^你选择「.*?」，先/u,'那个月，我先').replace(/^你/,'我')
     .replace(/^(难得有连贯的空档，|几次零散的空档，)你/,'$1我')
     .replace('几段排得很紧的日子过后，你','几段排得很紧的日子过后，我')
@@ -108,7 +98,6 @@ function locate(m:number){
   checkPosition()
 }
 function reveal(m:number){
-  if(!props.busy) emit('pause')
   inspect.value=inspect.value===m?undefined:m
   nextTick(()=>locate(m))
 }
@@ -154,13 +143,6 @@ onUnmounted(()=>observer?.disconnect())
         <span>{{preview?'试玩故事':'那时的我'}}</span>
         <strong>{{preview?'海边的一年':focus}}</strong>
       </div>
-      <div class="pulse" role="group" :aria-label="'第 '+sceneMonth+' 个月的状态与当月变化'">
-        <span>第 {{sceneMonth}} 月</span>
-        <div v-for="item in changes" :key="item.name">
-          {{item.name}} <strong>{{item.value}}</strong>{{item.limit?'/'+item.limit:'h'}}
-          <b v-if="item.delta" :class="{loss:item.delta<0}">{{item.delta>0?'+':''}}{{item.delta}}</b>
-        </div>
-      </div>
     </div>
     <div class="chat-conversation">
       <div class="chat-head">
@@ -183,7 +165,19 @@ onUnmounted(()=>observer?.disconnect())
         <div ref="months" class="chat-inner" role="log" aria-label="聊天记录" aria-relevant="additions">
           <div v-if="focus" class="chat-outgoing chat-initial"><div class="chat-say">{{focus}}</div></div>
           <div v-for="e in greeting?[]:events" :key="e.month" :data-month="e.month" class="chat-month">
-            <div class="date-rule"><span>{{date(e.date)}} · 第 {{e.month}} 个月</span></div>
+            <div class="date-rule">
+              <button class="evidence-link" :aria-label="'第 '+e.month+' 个月的推演依据'" :aria-description="date(e.date)"
+                :aria-expanded="inspect===e.month" :title="inspect===e.month?'收起当月情况':'查看当月情况'" @click="reveal(e.month)">
+                {{date(e.date)}} · 第 {{e.month}} 个月 <ChevronDown/>
+              </button>
+            </div>
+            <div v-if="inspect===e.month" class="chat-explain">
+              {{e.context}}
+              <small v-if="e.after.life">这月用去 {{e.after.life.usedHours}} 小时，留给自己 {{e.after.life.spareHours}} 小时</small>
+              <small v-if="e.after.life?.balance!=null">月末余额 {{e.after.life.balance.toLocaleString('zh-CN')}} 元</small>
+              <small>当时想做的事 · {{e.after.target}}</small>
+              <button v-if="e.causeMonth" @click="locate(e.causeMonth)">回看第 {{e.causeMonth}} 个月的经历 ←</button>
+            </div>
             <template v-if="e.decision">
               <div class="chat-incoming"><div class="chat-say">{{question(e.month,e.decision.prompt)}}</div></div>
               <div class="chat-outgoing">
@@ -194,21 +188,9 @@ onUnmounted(()=>observer?.disconnect())
               </div>
             </template>
             <div class="chat-incoming">
-              <div class="chat-sent">
-                <div class="chat-say">
-                  <b v-if="['REVIEW','SUCCESS','SETBACK','BLOCKED'].includes(e.action)" :class="e.action">{{e.title}}</b>
-                  {{describe(e)}}
-                </div>
-                <button class="evidence-link" :aria-label="'第 '+e.month+' 个月的推演依据'" :aria-expanded="inspect===e.month" @click="reveal(e.month)">
-                  {{e.after.life?.phase ?? e.title}} · {{e.after.hoursSpent-(events[e.month-2]?.after.hoursSpent??0)}} 小时 <ChevronRight/>
-                </button>
-                <div v-if="inspect===e.month" class="chat-explain">
-                  <small>{{e.context}}</small>{{e.reason}}
-                  <small v-if="e.action==='DIRECTION'">这段时间的目标 · {{e.after.target}}</small>
-                  <small>精力 {{e.after.energy}} / 6 · 准备 {{e.after.preparation}} / 10<template v-if="e.after.life"> · 压力 {{e.after.life.stress}} / 100 · 空闲 {{e.after.life.spareHours}} 小时</template></small>
-                  <small v-if="e.after.life?.balance!=null">月末余额 {{e.after.life.balance.toLocaleString('zh-CN')}} 元</small>
-                  <button v-if="e.causeMonth" @click="locate(e.causeMonth)">看第 {{e.causeMonth}} 个月的经历 ←</button>
-                </div>
+              <div class="chat-say">
+                <b v-if="e.action==='REVIEW'">{{e.title}}</b>
+                {{describe(e)}}
               </div>
             </div>
           </div>
@@ -245,12 +227,11 @@ onUnmounted(()=>observer?.disconnect())
           </div>
           <div v-else-if="done" class="chat-end">
             <b>走过了 {{path.years}} 年</b>
-            <div v-if="preview && events[1]?.decision" class="echo">
-              当初，你选了「{{chosen(events[1])}}」
-              <button @click="locate(2)">回看那个月 <ChevronRight/></button>
+            <div v-if="turn.length" class="echo">
+              当初，{{turn[0].automatic?'人物选了':'你选了'}}「{{chosen(turn[0])}}」
+              <button @click="locate(turn[0].month)">回看那个月 <ChevronRight/></button>
             </div>
-            <p>{{last.after.life?'现在走到了「'+last.after.life.phase+'」。':''}}你亲自做了 {{turn.filter(e=>!e.automatic).length}} 次选择，累计投入 {{last.after.hoursSpent}} 小时。</p>
-            <small>之后还要面对的，是「{{last.after.target}}」。</small>
+            <small>接下来，还想试试「{{last.after.target}}」。</small>
           </div>
         </div>
       </div>

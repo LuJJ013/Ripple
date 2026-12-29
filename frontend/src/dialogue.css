@@ -4,7 +4,6 @@
 .chat-sent,.chat-say{min-width:0;max-width:min(79%,505px)}
 .chat-say{position:relative;width:fit-content;white-space:pre-wrap;padding:11px 16px;background:#fff;border-radius:5px 17px 17px 17px;line-height:1.7;font-size:16px;box-shadow:0 1px 2px #1a261411}
 .chat-say b{display:block;font-size:13px;color:#886333;margin-bottom:5px}
-.chat-say b.SUCCESS{color:var(--accent)}
 .game .chat-say small,.game .chat-end small{color:var(--soft);margin-top:6px;font-size:12px}
 .chat-sent>.chat-say{max-width:100%}
 .chat-outgoing{justify-content:flex-end}
@@ -14,10 +13,13 @@
 .chat-sent button,.game .delegate{font-size:12px;color:var(--soft);gap:4px;padding:6px 0}
 .chat-sent button svg,.game .delegate svg{width:14px;height:14px}
 .chat-outgoing button,.game .delegate{margin-left:auto}
-.chat-sent button[aria-expanded=true] svg{transform:rotate(90deg)}
-.chat-explain{padding:10px 14px;border-left:2px solid #8baa97;color:#3b5144;font-size:14px;background:#e7ece3}
+.date-rule .evidence-link{font:inherit;color:inherit;gap:4px;padding:6px 10px;margin:-6px 0;border-radius:18px}
+.evidence-link svg{width:14px;height:14px}
+.evidence-link[aria-expanded=true] svg{transform:rotate(180deg)}
+.evidence-link:hover,.evidence-link[aria-expanded=true]{background:#e0e9df}
+.chat-explain{margin:0 auto 15px;max-width:480px;padding:10px 14px;border-left:2px solid #8baa97;color:#3b5144;font-size:14px;background:#e7ece3}
 .game .chat-explain small{margin-block:4px;color:#49614f}
-.chat-explain button{color:var(--accent)}
+.chat-explain button{color:var(--accent);font-size:13px;padding:4px 0}
 .date-rule{display:flex;align-items:center;color:var(--soft);font-size:12px;text-align:center;justify-content:center;margin:19px 0 15px}
 .chat-messenger:not(.with-scene) .date-rule{margin:10px 0}
 .chat-messenger:not(.with-scene) .chat-inner{padding-block:14px 10px}
@@ -32,7 +34,7 @@
 .aside-note,.chat-end{background:#fffcf4;border:1px solid #bda36d52;border-radius:14px;margin:15px auto 0;padding:14px 18px;max-width:500px}
 .aside-note button,.chat-end b{color:#715729;font-size:14px}
 .aside-note button:first-child{float:right}
-.aside-note p,.chat-end p{margin:5px 0}
+.aside-note p{margin:5px 0}
 .chat-end{text-align:center}
 .echo{font-size:16px;margin:10px auto}
 .echo button{margin:auto;color:var(--accent);font-size:13px}

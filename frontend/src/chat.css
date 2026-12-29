@@ -7,11 +7,6 @@
 .departure{display:flex;flex-direction:column;justify-content:flex-end;padding:8%;background:linear-gradient(0deg,#12170fd1,transparent 53%),url(/train/carriage.png) 66% center/cover;color:#fffbee}
 .departure span{font-size:13px;letter-spacing:2px}
 .departure strong{font:400 clamp(25px,2.4vw,35px)/1.5 Georgia,STSong,SimSun,serif;margin-top:9px;text-wrap:pretty}
-.pulse{display:flex;align-items:center;justify-content:space-evenly;gap:4px;padding:14px 4px;font-size:12px;font-variant-numeric:tabular-nums;color:#dedcd0;background:#24251f}
-.pulse span{color:#f4dcb3}
-.pulse strong{font-size:14px;color:white}
-.pulse b{color:#baddbd;margin-left:4px}
-.pulse .loss{color:#ffa997}
 .chat-conversation{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--paper);color:var(--ink);color-scheme:light}
 .chat-conversation button:hover:enabled{color:var(--accent)}
 .game .chat-conversation button:focus-visible,.chat-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -63,8 +58,6 @@
  .scene-column{flex:none}
  .scene-column .scene-chat{flex:none;height:clamp(92px,17dvh,166px)}
  .departure{display:none}
- .pulse{gap:4px;padding:5px 4px;font-size:11px}
- .pulse strong{font-size:12px}
  .chat-scroll,.chat-dock{background:var(--paper);color:var(--ink);color-scheme:light}
  .chat-dock{background:#fbfbf8;padding:10px 12px max(10px,env(safe-area-inset-bottom))}
  .chat-settings{padding:15px}

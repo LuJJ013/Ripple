@@ -52,10 +52,7 @@ body:has(.playingPage)::after{background:linear-gradient(105deg,#171813e8 20%,#2
 .game .pager{gap:2px}
 .game .pager button{padding:7px;border:1px solid var(--line);border-radius:50%}
 .game .entry .passage{font-size:17px;line-height:1.95;margin:18px 0}
-.game .evidence{border-left:2px solid #c6ccf080;padding-left:14px;font-size:14px;color:#c1c9e1}
-.game .evidence b{color:#e4e6ee;font-weight:500}
-.game .evidence p{margin:4px 0}
-.game .delta{color:#99d5cf;font-size:13px;margin:20px 0 0}
+.game .stats{margin-top:16px}
 .game .metrics{font-size:14px;gap:14px;flex-wrap:wrap;color:var(--muted);margin:18px 0}
 .game .metrics span{gap:6px}
 .game .metrics strong{color:#f9ddbc;font-weight:500}

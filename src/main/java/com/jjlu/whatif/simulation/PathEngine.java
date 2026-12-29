@@ -90,7 +90,7 @@ public final class PathEngine {
                 if (answer == null) answer = "AUTO";
                 answers.put(m, answer);
             } else if (answer != null) throw new IllegalArgumentException("unexpected answer");
-            events.add(run.finish(decision, answer));
+            events.add(run.finish(decision, answer, events));
         }
         return new Result(List.copyOf(events), years * 12, null, Map.copyOf(answers));
     }
@@ -104,7 +104,7 @@ public final class PathEngine {
         private final Conditions rules;
         private long seed;
         private int weekly, energy = 6, preparation, spent, rested, completed, setbacks, costs, meetings;
-        private int month, available, nextChoice = 2, lastDecision, lastResult, routine, yearStart, lastRest;
+        private int month, available, nextChoice = 2, lastDecision, lastResult, routine, lastRest;
         private Month draw;
         private boolean waiting, lastFailed;
         private Directions.Route direction;
@@ -149,7 +149,7 @@ public final class PathEngine {
                 return new Decision(m,draw.weather.text,
                         direction==null ? "这段时间，你想先走哪条路？" :
                                 (reviewTrial?"两个月的试行期到了，要继续「":"新的一年，要继续「")+direction.name()+"」，还是换个方向？" +
-                                        (living==null?"换方向后保留过往经历，重新积累准备度。":"每条路保留自己的进展，精力和生活压力会一起带过去。"),
+                                        (living==null?"换条路要重新准备，之前做过的事还在。":"以后再回来，可以接着上次的进度往下走。"),
                         List.of(new Option("A",a.name(),a.tradeoff()),new Option("B",b.name(),b.tradeoff())));
             }
             if(living!=null && (available==0 || m>2 && !living.arc().canAttempt(m))) return null;
@@ -158,22 +158,22 @@ public final class PathEngine {
             if (m == 2) {
                 prompt = "第一段空闲，想先弄清什么？";
                 String direct = scene == Scenario.WORK && rules.job() ? rules.jobStep() : scene.direct;
-                options.add(new Option("DO", direct, "多投入一些时间，尽早积累经验"));
-                options.add(new Option("PLAN", scene.plan, "进度慢一些，保留精力"));
+                options.add(new Option("DO", direct, "多花点时间，亲手试试哪里最难"));
+                options.add(new Option("PLAN", scene.plan, "先摸清情况，给今天留点空闲"));
             } else {
                 if (preparation < 3 && m < nextChoice + 2) return null;
                 prompt = (lastFailed
                         ? "上次没能完成，这次要重试吗？" : "到了可以检验进展的时候。") + " 目标是「" + target() + "」。";
                 if(living!=null) prompt=living.arc().window(m)+" 这次想检验「"+target()+"」吗？";
-                options.add(new Option("TRY", living==null?"按现有条件试一次":living.arc().opportunity(), "消耗 2 点精力，下月看结果"));
+                options.add(new Option("TRY", living==null?"按现有条件试一次":living.arc().opportunity(), "就用手头的准备，下个月听消息"));
                 if (rules.allowCosts() && weekly >= 4 && available >= 8 && costs < 2 * ((m - 1) / 12 + 1))
-                    options.add(new Option("TOOLS", "使用额外的工具或资料", "花 1 点模拟预算和 2 点精力，增加准备度，仍可能受阻"));
+                    options.add(new Option("TOOLS", "使用额外的工具或资料", "要动用额外预算，这次还是有可能不顺利"));
                 if (rules.allowContacts())
                     options.add(new Option("PAIR", meetings > 0 ? "和模拟同伴再试一次" : "在模拟交流中结识一位同伴，一起试",
                             "额外的交流占用时间，能获得一次反馈"));
-                options.add(new Option("WAIT", "先补短板，晚一点再试", "积累准备度，推迟检验"));
+                options.add(new Option("WAIT", "先补短板，晚一点再试", "这次先放一放，等下一个机会"));
             }
-            options.add(new Option("REST", "留给生活，先歇一歇", "本月不投入时间，恢复精力"));
+            options.add(new Option("REST", "留给生活，先歇一歇", "这个月先不安排这件事"));
             return new Decision(m, draw.weather.text, prompt, List.copyOf(options));
         }
 
@@ -222,7 +222,7 @@ public final class PathEngine {
             return decision.options().stream().anyMatch(option -> option.id().equals(answer));
         }
 
-        Moment finish(Decision decision, String answer) {
+        Moment finish(Decision decision, String answer, List<Moment> history) {
             int beforeEnergy=energy;
             boolean auto = "AUTO".equals(answer);
             String selected = auto ? automatic(decision) : answer;
@@ -238,7 +238,7 @@ public final class PathEngine {
                     focus = focus.substring(0,focus.offsetByCodePoints(0,44)) + "…";
                 record("BEGIN", "落下第一笔", "你写下「" + focus + "」。" + start + "。", "本次按每周 " + weekly + " 小时起步，先做一个小尝试。", 0);
             } else if (waiting) result();
-            else if (month % 12 == 0) review();
+            else if (month % 12 == 0) review(history);
             else if(living!=null && available==0) {
                 rest(true);
                 record("BLOCKED","这月没有可用时段","通勤、陪伴或想保留的空闲时间占满了日程。本月计划暂停。",
@@ -358,7 +358,7 @@ public final class PathEngine {
             energy = Math.min(6, energy + 4);
             lastRest = month;
             rested++;
-            record("REST", voluntary ? "留一点空白" : "恢复精力",
+            record("REST", voluntary ? "留一点空白" : "让日子慢下来",
                     voluntary ? "这次你没有再往日历里加任务。原本留给计划的时间，拿来好好歇了一阵。"
                             : "几段排得很紧的日子过后，你把计划暂时放到一旁，让生活慢下来。",
                     voluntary ? "你主动空出这个月，下一次尝试会晚一些。" : "精力已降到休息线，这个月自动放慢了脚步。", voluntary ? 0 : month - 1);
@@ -411,15 +411,19 @@ public final class PathEngine {
             lastResult = month;
         }
 
-        private void review() {
-            int count = completed - yearStart;
+        private void review(List<Moment> history) {
+            // 只回看本年度已发生的事。没等到结果时，翻回一个普通的日子。
+            var year = history.subList(month - 12, month - 1);
+            var memory = year.stream().filter(e -> e.action().equals("SUCCESS") || e.action().equals("SETBACK"))
+                    .reduce((earlier, later) -> later)
+                    .orElseGet(() -> year.stream().filter(e -> e.action().equals("ROUTINE"))
+                            .findFirst().orElse(year.get(year.size() - 1)));
             String question = journey.origin().question();
-            String revisit = question.isBlank() ? "" : "再读到「" + question + "」，你翻了翻这一年的记录。";
-            String summary = count == 0 ? "这个推演年度还没有跨过新的阶段。" : "这个推演年度完成了 " + count + " 个阶段。";
-            yearStart = completed;
+            String revisit = question.isBlank() ? "" : "还记得最初的问题吗？「" + question + "」";
             energy = Math.min(6, energy + 2);
-            record("REVIEW", "第 " + month / 12 + " 年回望", revisit + summary + "目前还在路上的一件事是「" + target() + "」。",
-                    "累计投入 " + spent + " 小时，休整或被打断 " + rested + " 个月。年末暂停推进，给自己一点余量。", Math.max(lastResult, lastDecision));
+            record("REVIEW", "第 " + month / 12 + " 年回望",
+                    "翻到第 " + memory.month() + " 个月的记录，里面写着「" + memory.text() + "」",
+                    revisit + "接下来想试试「" + target() + "」。", memory.month());
         }
 
         private void record(String action, String title, String text, String reason, int cause) {

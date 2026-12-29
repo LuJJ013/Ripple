@@ -60,7 +60,13 @@ class PathEngineTests {
                 used = s.hoursSpent();
                 if (!conditions.allowCosts() || conditions.weeklyHours()<4) assertEquals(0,s.costs());
                 if (!conditions.allowContacts()) assertEquals(0,s.meetings());
-                if (e.month()%12 == 0) assertEquals("REVIEW",e.action());
+                if (e.month()%12 == 0) {
+                    assertEquals("REVIEW",e.action());
+                    assertTrue(e.causeMonth() > e.month() - 12);
+                    var memory = play.events().get(e.causeMonth() - 1);
+                    assertTrue(e.text().contains(memory.text()));
+                    assertFalse(e.text().contains("个阶段"));
+                }
                 if (e.action().equals("ATTEMPT")) assertEquals(e.month(),play.events().get(e.month()).causeMonth());
             }
         }

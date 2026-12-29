@@ -91,7 +91,7 @@ watch(other,async(p,_,cleanup)=>{
             <MonthScene mode="compare" :origin="save.origin" :path="i?other:path"
               :events="i?events:props.events" :month="index"/>
             <template v-if="e.action==='REVIEW'">
-              <h3>累计投入 {{e.after.hoursSpent}} 小时</h3>
+              <p>{{e.text}}</p>
               <p><small>下一步</small>{{e.after.target}}</p>
             </template>
             <template v-else>
@@ -100,7 +100,6 @@ watch(other,async(p,_,cleanup)=>{
             </template>
             <details :key="index">
               <summary>查看当月依据</summary>
-              <p v-if="e.action==='REVIEW'">{{e.text}}</p>
               <p v-if="e.after.direction && e.after.direction!==chosen(e)">方向 · {{e.after.direction}}</p>
               <p v-if="e.after.life" class="phase">{{e.after.life.phase}} · 压力 {{e.after.life.stress}}</p>
               <small>{{e.context}}{{e.decision?(e.automatic?' · 人物决定':' · 我的选择'):''}}</small>

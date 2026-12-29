@@ -28,7 +28,7 @@ public record Directions(Route a, Route b) {
 
         boolean focused() { return pace == Pace.FOCUSED; }
         String tradeoff() {
-            return focused() ? "集中投入，准备更快，精力消耗也更快" : "分散投入，每月用时更少，留出更多空档";
+            return focused() ? "腾出整段时间来做，最近的日程会紧一些" : "每次只做一点，给别的事留些空档";
         }
 
         String target(int stage) {
