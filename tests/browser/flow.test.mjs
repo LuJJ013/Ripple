@@ -48,6 +48,51 @@ async function open(t,width=1280,chat=false){
   return {p,click,read,origin,widthOK,upload,download}
 }
 
+test('琴边试玩可先探索，三种动作在相同际遇下推演，回到那晚不改个人档案',async t=>{
+  const {p,click,read,origin,widthOK}=await open(t,375,true)
+  await origin('我想换个城市生活。')
+  const saved=await read()
+  assert.ok(saved)
+  await p.goto(url+'?scene=piano')
+  let seed
+  const plays=[]
+  p.on('request',r=>{if(r.url().endsWith('/api/simulation/v4/play')) plays.push(r.postDataJSON())})
+  await click('关闭琴声')
+  await click('拉下灯绳')
+  await p.locator('.evening.dark').waitFor()
+  await click('拉下灯绳')
+  await click('翻开琴谱')
+  await p.locator('.paper').waitFor()
+  assert.equal(plays.length,0)
+  for(const [id,name,width,height] of [['DO','按下琴键',375,790],['PLAN','翻开琴谱',1280,800],['REST','拉下灯绳',812,375]]){
+    await p.setViewportSize({width,height})
+    await click(name)
+    await widthOK()
+    if(id==='DO'){
+      await p.route('**/api/simulation/v4/play',route=>route.fulfill({status:503}),{times:1})
+      await click('后来呢？')
+      await p.getByRole('alert').waitFor()
+    }
+    const response=p.waitForResponse(r=>r.url().endsWith('/api/simulation/v4/play'))
+    await click(id==='DO'?'再试一次':'后来呢？')
+    const run=await (await response).json()
+    const request=plays.at(-1)
+    seed??=request.journey.seed
+    assert.equal(request.journey.seed,seed)
+    assert.deepEqual(request.plan.answers,{2:id})
+    assert.equal(run.events[1].selected,id)
+    await p.locator('.evening.after').waitFor()
+    const outcome=run.events.findLast(e=>['SUCCESS','SETBACK'].includes(e.action)) ?? run.events[10]
+    const text=await p.locator('.voice').innerText()
+    assert.ok(text.includes(outcome.text.replace('你','我')))
+    assert.doesNotMatch(text,scores)
+    await click('回到那晚')
+    await p.locator('.keyboard').waitFor()
+    assert.deepEqual(await read(),saved)
+  }
+  assert.equal(plays.length,4)
+})
+
 test('预览三种改选界面只记录主动采用的样式，个人故事仍从原处继续',async t=>{
   const {p,origin,click,read,widthOK}=await open(t,375,true)
   await origin('我想重新学钢琴。')

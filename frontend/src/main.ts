@@ -7,8 +7,11 @@ import './dialogue.css'
 
 import './opening.css'
 
-const design=new URLSearchParams(location.search).get('choices')
-if(isDesign(design)){
+const params=new URLSearchParams(location.search)
+const design=params.get('choices')
+if(params.get('scene')==='piano'){
+  import('./PianoEvening.vue').then(({default:Evening})=>createApp(Evening).mount('#app'))
+}else if(isDesign(design)){
   import('./ChoicePreview.vue').then(({default:Preview})=>createApp(Preview,{design}).mount('#app'))
 }else{
   createApp(App).mount('#app')

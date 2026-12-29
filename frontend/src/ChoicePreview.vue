@@ -80,7 +80,7 @@ function apply(){
         :busy="busy" :full="false" :focus="origin.wish" @fork="load"/>
       <p v-else-if="busy" role="status">正在打开这段回忆…</p>
     </section>
-    <footer><a href="/"><ArrowLeft/>回到游戏</a>选择界面预览 · 不写入故事存档</footer>
+    <footer><a href="/"><ArrowLeft/>回到游戏</a><a href="/?scene=piano">走到琴边 · 互动试玩 <ArrowUpRight/></a>预览不写入故事存档</footer>
   </main>
 </template>
 
