@@ -255,7 +255,7 @@ function drop(p:Path){
     <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
     <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
     <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events" :month="choiceMonth"
-      :focus="focus" :preview="preview" :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
+      :focus="focus" :origin="origin" :preview="preview" :busy="busy" :full="full" @fork="createBranch" @manage="go('parallel')" v-slot="{point,answer}">
       <Outlook :origin="origin" :path="path" :point="point" :answer="answer" :busy="busy"
         :space="maxPaths-paths(save).length" @open="(choice,pair)=>openSample(choice,pair,answer)"/>
     </Crossroads>
