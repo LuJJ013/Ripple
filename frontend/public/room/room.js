@@ -5,6 +5,7 @@ const audio = new Ambience()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const dayMinutes = 24*60
 const hour = $('hour')
+const stops = [...document.querySelectorAll('[data-minute]')]
 const wrap = m => (m+dayMinutes)%dayMinutes
 // Keep the evening, midnight and early hours contiguous on the slider.
 const onTrack = m => m<Number(hour.min) ? m+dayMinutes : m
@@ -84,7 +85,7 @@ function showTime() {
   $('clock').textContent = clock
   hour.value = onTrack(m)
   hour.setAttribute('aria-valuetext',period+' '+clock)
-  hour.style.setProperty('--progress',trackPercent(m))
+  hour.parentElement.style.setProperty('--progress',trackPercent(m))
 }
 
 function trackPercent(m) {
@@ -150,11 +151,26 @@ function toggleControls() {
 
 function interact() {
   // A drag or note temporarily suspends the clock, without losing play/pause.
+  let startX = 0
   hour.onpointerdown = e=>{
     if (!e.isPrimary || e.button!==0) return
+    startX = e.clientX
     scrubbing = true
     seek = null
     hour.setPointerCapture(e.pointerId)
+  }
+  // The range stays above the dots so dragging can start on any marker.
+  // A tap, unlike a drag, lands on the exact preset minute.
+  hour.onpointerup = e=>{
+    if (!scrubbing || !e.isPrimary || Math.abs(e.clientX-startX)>4) return
+    const stop = stops.find(b=>{
+      const {left,width} = b.getBoundingClientRect()
+      return Math.abs(e.clientX-left-width/2)<=8
+    })
+    if (stop) {
+      state.minute = Number(stop.dataset.minute)
+      showTime()
+    }
   }
   hour.onlostpointercapture = ()=>{scrubbing = false}
   hour.oninput = ()=>{
@@ -172,7 +188,7 @@ function interact() {
     }
   }
   $('play').onclick = ()=>setPlay(!playing)
-  for (const b of document.querySelectorAll('[data-minute]')) {
+  for (const b of stops) {
     b.style.left = trackPercent(Number(b.dataset.minute))
     b.onclick = ()=>{seek = Number(b.dataset.minute)}
   }

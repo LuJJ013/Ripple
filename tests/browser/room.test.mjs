@@ -58,6 +58,30 @@ test('进入后自动走时，手动暂停时可以独立调节灯光、天气�
   await p.waitForFunction(()=>Number(document.querySelector('#hour').value)<260)
 })
 
+test('五个刻度与滑块轨迹对齐，鼠标和触屏点按精确跳转',async t=>{
+  for (const [width,height,touch] of [[1280,760,false],[320,640,true],[390,844,true]]) {
+    const p=await open(t,width,height,'reduce',touch)
+    await p.click('#play')
+    const bar=await p.locator('#hour').boundingBox()
+    const marks=await p.locator('[data-minute]').evaluateAll(buttons=>buttons.map(b=>{
+      const rect=b.getBoundingClientRect()
+      const dot=getComputedStyle(b,'::before')
+      return {x:rect.left+rect.width/2,y:rect.top+parseFloat(dot.top),
+        diameter:parseFloat(dot.width),minute:Number(b.dataset.minute)}
+    }))
+    assert.deepEqual(marks.map(m=>m.minute),[360,720,1080,1290,0])
+    for (const {x,y,diameter,minute} of marks) {
+      assert.ok(diameter>=8)
+      assert.ok(Math.abs(y-bar.y-bar.height/2)<1)
+      const position=((minute||1440)-240)/1439
+      assert.ok(Math.abs(x-(bar.x+7+(bar.width-14)*position))<1)
+      if (touch) await p.touchscreen.tap(x,y)
+      else await p.mouse.click(x,y)
+      assert.equal(await p.inputValue('#hour'),String(minute||1440))
+    }
+  }
+})
+
 test('每次打开在三种天气间随机选择，第一帧即与选中的天气一致',async t=>{
   const p=await open(t,980,700)
   // Control just the first random draw on each load, independent of the particles.

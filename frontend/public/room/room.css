@@ -30,14 +30,21 @@ footer{bottom:max(env(safe-area-inset-bottom),clamp(20px,4vh,55px));gap:4vw}
 #clock{font:400 clamp(32px,3.3vw,54px)/1 Georgia,serif;letter-spacing:.01em;font-variant-numeric:tabular-nums;min-width:2.5em}
 #period{font-size:14px;letter-spacing:.18em}
 .timeline{flex:1;max-width:600px;gap:22px}
-.track{flex:1;position:relative;padding-bottom:15px}
-#hour{cursor:pointer;margin:0;display:block;appearance:none;width:100%;height:28px;background:linear-gradient(to right,#fff4d9 var(--progress),#fff6 var(--progress)) center/100% 2px no-repeat}
-#hour::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:#fff6df;border-radius:50%;box-shadow:0 0 0 5px #fff3}
-#hour::-moz-range-thumb{width:13px;height:13px;background:#fff6df;border-radius:50%;border:none}
-.stops{position:absolute;width:100%;top:23px;font-size:12px;color:#eee7dd}
-.stops button{position:absolute;top:0;transform:translateX(-50%);padding:4px 0 9px;min-width:32px;letter-spacing:.1em}
-.stops button:last-child{margin-left:4px}
-.stops button:hover{color:#ffdb92}
+.track{--thumb:14px;--inset:calc(var(--thumb)/2);flex:1;position:relative;padding-bottom:15px;container-type:inline-size}
+/* The thumb's centre never reaches the outer half-thumb at either end. */
+.track:before{content:"";position:absolute;inset:13px var(--inset) auto;height:2px;background:linear-gradient(to right,#fff4d9 var(--progress),#fff6 var(--progress))}
+#hour{position:relative;z-index:1;cursor:pointer;margin:0;padding:0;display:block;appearance:none;width:100%;height:28px;background:transparent}
+#hour::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);background:#ffdf9e;border-radius:50%;box-shadow:0 0 0 2px #483320,0 0 0 6px #ffebc044}
+#hour::-moz-range-thumb{width:var(--thumb);height:var(--thumb);background:#ffdf9e;border-radius:50%;border:none;box-shadow:0 0 0 2px #483320,0 0 0 6px #ffebc044}
+.stops{position:absolute;inset:23px var(--inset) auto;font-size:12px;color:#fffaf0}
+.stops button{position:absolute;top:0;transform:translateX(-50%);padding:4px 0 9px;min-width:min(40px,10%);white-space:nowrap;letter-spacing:.05em}
+.stops button:before{content:"";position:absolute;top:-9px;left:50%;transform:translate(-50%,-50%);width:8px;height:8px;background:#fff7e5;border-radius:50%;box-shadow:0 0 0 1.5px #46321fe6}
+.stops button:is(:hover,:focus-visible){color:#ffdb92}
+.stops button:is(:hover,:focus-visible):before{background:#ffdb92;box-shadow:0 0 0 4px #ffdb924d}
+@container (max-width:280px){
+  .stops button{letter-spacing:0;font-size:11px}
+  .stops button:last-child{padding-left:6px}
+}
 .weather{padding:4px;gap:3px}
 .weather button{font-size:14px;border-radius:30px;padding:9px 13px}
 .weather button:hover{background:#ffffff1c}
@@ -124,9 +131,4 @@ textarea{width:100%;height:min(255px,32dvh);border:0;outline:none;line-height:32
   #windowTools{top:calc(var(--top) + 48px)}
   #windowTools button{font-size:14px;padding:9px 13px}
   #room.near #tip{top:calc(var(--top) + 98px)}
-}
-@media(max-width:470px){
-  .stops{display:flex;justify-content:space-between}
-  .stops button{position:static;transform:none}
-  .stops button:last-child{margin:0}
 }
