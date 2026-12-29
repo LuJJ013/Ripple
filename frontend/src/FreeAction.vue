@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,onUnmounted,ref,watch} from 'vue'
-import {ArrowUp,Sparkles,X} from '@lucide/vue'
+import {ArrowUp,CirclePlus,Sparkles,X} from '@lucide/vue'
 import type {Decision,Moment} from './path'
 
 const props=defineProps<{decision:Decision;events:Moment[];busy:boolean;chat?:boolean}>()
@@ -85,7 +85,7 @@ function confirm(){
     <div v-if="chat" class="reply-bar">
       <button class="spark" type="button" :aria-expanded="showAI" :disabled="busy || !!mode"
         aria-label="预览 AI 情境与意图匹配" title="预览发送给 AI 的内容" @click="clear();showAI=!showAI">
-        <Sparkles aria-hidden="true"/>
+        <CirclePlus aria-hidden="true"/>
       </button>
       <textarea ref="reply" v-model="text" rows="1" maxlength="180" enterkeyhint="send" aria-label="我想怎么做"
         placeholder="写下你想做的事…" autocomplete="off" spellcheck="false" :disabled="busy || !!mode" @keydown="keydown"></textarea>
@@ -143,19 +143,21 @@ function confirm(){
 .free-action .primary{margin-top:12px;font-size:14px;padding:10px 16px}
 .game .free-action [role=status] p{color:#edf0ff;font-size:15px}
 .chat-reply{margin:0;padding:0;border:0;display:flex;flex-direction:column;min-width:0}
-.reply-bar{order:1;display:flex;gap:6px;align-items:flex-end;padding:5px;border:1px solid #afcce23b;border-radius:24px;background:#121c2d;transition:border-color .16s}
-.reply-bar:focus-within{border-color:#9be6d4a8}
-.reply-bar textarea{field-sizing:content;flex:1;min-width:0;min-height:38px;max-height:90px;line-height:22px;padding:8px 0;border:0;margin:0;background:none;resize:none}
+.reply-bar{order:1;display:flex;gap:6px;align-items:flex-end;padding:5px;border:1px solid #dde1d9;border-radius:25px;background:#fff;transition:border-color .16s}
+.reply-bar:focus-within{border-color:#97b6a2}
+.reply-bar textarea{field-sizing:content;flex:1;min-width:0;min-height:38px;max-height:90px;line-height:22px;padding:8px 0;border:0;margin:0;background:none;resize:none;color:#202c23}
+.reply-bar textarea::placeholder{color:#747c75}
 .reply-bar button,.chat-reply .dismiss{display:grid;place-items:center;width:38px;height:38px;flex:none;padding:0;border-radius:50%}
 .reply-bar button svg{width:20px;height:20px}
-.reply-bar .spark{color:#b9c9e0}
-.reply-bar .spark[aria-expanded=true],.reply-bar .spark:hover{color:#9be6d4;background:#9be6d41a}
-.reply-bar .send,.chat-reply .primary{background:#9be6d4;color:#0c302d}
+.reply-bar .spark{color:#5a695f}
+.reply-bar .spark[aria-expanded=true],.reply-bar .spark:hover{background:#dfeddf;color:var(--accent)}
+.game .reply-bar .send,.game .chat-reply .primary{background:#36694f;color:white}
 .reply-bar .send svg{stroke-width:2.4}
-.reply-bar .send:hover:enabled,.chat-reply .primary:hover:enabled{background:#b5f4e5}
-.chat-reply .share,.chat-reply [role=status]:not(:empty){margin:0 0 8px;padding:12px 14px;max-height:min(250px,33dvh);overflow:auto;overscroll-behavior:contain;background:#1c2b40;border-radius:16px}
-.chat-reply .dismiss{float:right;width:30px;height:30px;margin:-4px -4px 4px 8px;color:var(--muted)}
-.chat-reply .waiting,.chat-reply strong,.chat-reply .share .link{color:#9be6d4}
+.game .reply-bar .send:hover:enabled,.game .chat-reply .primary:hover:enabled{background:#234832;color:white}
+.chat-reply .share,.chat-reply [role=status]:not(:empty){margin:0 0 8px;padding:12px 14px;max-height:min(250px,33dvh);overflow:auto;overscroll-behavior:contain;background:#edf1ea;border-radius:16px}
+.chat-reply .dismiss{float:right;width:30px;height:30px;margin:-4px -4px 4px 8px;color:var(--soft)}
+.game .chat-reply small,.game .chat-reply .share p,.game .chat-reply [role=status] p{color:#495c4d}
+.chat-reply .waiting,.chat-reply strong,.game .chat-reply .share .link{color:var(--accent)}
 .chat-reply .share p,.chat-reply [role=status] p{margin:4px 0}
 .chat-reply .primary{margin:8px 0 0;padding:8px 14px}
 </style>

@@ -626,3 +626,78 @@ test('同类方向的场景跟随确认的投入节奏，人物代选也采用�
   await click('改选并亲自继续')
   await p.locator('.scene-chat [data-photo="'+(first?'piano':'keys')+'"] img').evaluate(el=>el.decode())
 })
+
+test('新回复先显示输入状态，收到后响一声，重载旧消息和静音时不响',async t=>{
+  const {p,click,origin,read}=await open(t,390,true)
+  // Sample the actual signal fed to Chrome, without changing the system volume.
+  await p.addInitScript(()=>{
+    window.pops=[]
+    const connect=AudioNode.prototype.connect
+    AudioNode.prototype.connect=function(target,...args){
+      if(target instanceof AudioDestinationNode){
+        const meter=this.context.createAnalyser()
+        meter.fftSize=8192
+        connect.call(this,meter)
+        const sample={peak:0}
+        window.pops.push(sample)
+        const buffer=new Float32Array(meter.fftSize)
+        const start=performance.now()
+        function check(){
+          meter.getFloatTimeDomainData(buffer)
+          for(const v of buffer) sample.peak=Math.max(sample.peak,Math.abs(v))
+          if(performance.now()-start<500) requestAnimationFrame(check)
+        }
+        requestAnimationFrame(check)
+      }
+      return connect.call(this,target,...args)
+    }
+  })
+  await p.reload()
+  await origin('我该考研还是找工作？')
+  await click('全部跳过')
+  await click('推进至第 1 年末')
+  const header=p.locator('.chat-head .chat-contact strong')
+  const count=()=>p.evaluate(()=>window.pops.length)
+  await p.getByText('对方正在输入…',{exact:true}).waitFor()
+  await p.locator('.fork-cards').waitFor()
+  assert.equal(await header.innerText(),'未来的我')
+  await p.waitForFunction(()=>window.pops[0]?.peak>0.005)
+  assert.equal(await count(),1)
+  const start=Date.now()
+  await p.locator('.fork-cards button').first().click()
+  await p.locator('.just-sent').waitFor()
+  assert.equal(await header.innerText(),'对方正在输入…')
+  assert.equal(await p.locator('[data-month="2"]').count(),0)
+  assert.equal(await count(),1)
+  await p.locator('[data-month="2"]').waitFor()
+  assert(Date.now()-start>=850)
+  assert.equal(await count(),2)
+  const saved=await read()
+  await p.reload()
+  await p.locator('[data-month="2"]').waitFor()
+  assert.equal(await header.innerText(),'未来的我')
+  assert.deepEqual(await read(),saved)
+  await click('消息提示音')
+  await p.reload()
+  assert.equal(await p.getByRole('button',{name:'消息提示音'}).getAttribute('aria-pressed'),'false')
+  await click('推进一个月')
+  await p.locator('.chat-typing').waitFor()
+  await p.locator('[data-month="3"]').waitFor()
+  assert.equal(await count(),0)
+})
+
+test('回复请求失败会撤回临时气泡，快进结果可直接显示',async t=>{
+  const {p,click}=await open(t,375,true)
+  await click('试玩一年')
+  const reply=p.locator('.fork-cards button').first()
+  await reply.waitFor()
+  await p.route('**/api/simulation/v4/play',route=>route.fulfill({status:503}),{times:1})
+  await reply.click()
+  await p.locator('.chat-dock .error').waitFor()
+  await reply.waitFor()
+  assert.equal(await p.locator('.just-sent,.chat-typing').count(),0)
+  await reply.click()
+  await click('立即显示')
+  await p.locator('.chat-end').waitFor()
+  assert.equal(await p.locator('.pulse span').innerText(),'第 12 月')
+})

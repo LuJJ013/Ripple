@@ -38,6 +38,9 @@ function preferredChat(){
 const chat=ref(preferredChat())
 const panel=ref<HTMLDialogElement>()
 const inChat=computed(()=>!!(chat.value && view.value==='play' && path.value && data.value))
+// Only a fresh start gets the opening message. Reloading or switching views is silent.
+const greet=ref(!!props.preview || !through.value)
+watch(data,()=>{greet.value=false},{once:true,flush:'post'})
 function changeView(value:boolean){
   if(busy.value) return
   pause()
@@ -267,7 +270,7 @@ function drop(p:Path){
       </fieldset>
     </div>
     <component :is="inChat?ChatPlayback:Playback" v-if="data && path" :origin="origin"
-        v-bind="inChat?{focus,preview,age:origin.age,error}:{}"
+        v-bind="inChat?{focus,preview,age:origin.age,error,greet,delay}:{}"
         v-on="inChat?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
