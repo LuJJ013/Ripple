@@ -7,7 +7,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #f8c786;outline-offse
 [hidden]{display:none!important}
 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
 button[aria-pressed=true] .off,button[aria-pressed=false] .on{display:none}
-#loading,#room{position:fixed;inset:0;overflow:hidden}
+#loading,#room{position:fixed;inset:0;overflow:hidden;overflow:clip}
 #loading{display:grid;place-items:center;background:#211e1b;color:#eadccc;letter-spacing:.16em}
 #room{--edge:clamp(20px,4.1vw,84px);--top:max(env(safe-area-inset-top),clamp(18px,4vh,52px));isolation:isolate;user-select:none;touch-action:manipulation}
 .backdrop,.shade{position:absolute;inset:0;pointer-events:none}
@@ -21,9 +21,9 @@ header{top:var(--top);pointer-events:none}
 .brand span{font-size:15px;letter-spacing:.22em;font-weight:400;border-left:1px solid #fff7;padding-left:18px;margin-left:18px}
 .tools,.time,.weather,.timeline,.stops,.page-head,.page-foot{display:flex;align-items:center}
 .tools{gap:12px;pointer-events:auto}
-.round,.weather,#return,#tip:not(:empty){border:1px solid #fff4;background:#19191650;backdrop-filter:blur(14px);border-radius:30px}
+.round,.weather,#windowTools button,#tip:not(:empty){border:1px solid #fff4;background:#19191650;backdrop-filter:blur(14px);border-radius:30px}
 .round{width:44px;height:44px;flex:none}
-.round:hover,#return:hover{background:#17110ab3}
+.round:hover,#windowTools button:hover{background:#17110ab3}
 #sound[aria-pressed=true]{background:#fff9e8;color:#34271d}
 footer{bottom:max(env(safe-area-inset-bottom),clamp(20px,4vh,55px));gap:4vw}
 .time{gap:14px}
@@ -36,7 +36,7 @@ footer{bottom:max(env(safe-area-inset-bottom),clamp(20px,4vh,55px));gap:4vw}
 #hour::-moz-range-thumb{width:13px;height:13px;background:#fff6df;border-radius:50%;border:none}
 .stops{position:absolute;width:100%;top:23px;font-size:12px;color:#eee7dd}
 .stops button{position:absolute;top:0;transform:translateX(-50%);padding:4px 0 9px;min-width:32px;letter-spacing:.1em}
-.stops button:first-child{transform:none}
+.stops button:last-child{margin-left:4px}
 .stops button:hover{color:#ffdb92}
 .weather{padding:4px;gap:3px}
 .weather button{font-size:14px;border-radius:30px;padding:9px 13px}
@@ -54,11 +54,16 @@ footer{bottom:max(env(safe-area-inset-bottom),clamp(20px,4vh,55px));gap:4vw}
 #window{left:67%;top:28%;width:21%;height:27%}
 #book{left:49%;top:83%;width:24%;height:12%}
 #tea{left:67.5%;top:75%;width:8%}
-#return,#tip{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
-#return{top:var(--top);padding:9px 20px}
+#windowTools,#tip{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+#windowTools{top:var(--top);display:flex;gap:12px}
+#windowTools button{padding:9px 16px;background:#1919168c}
+#windowTools #slide{color:#362c20;background:#fffaf1}
+#slide.open svg{transform:scaleX(-1)}
+.near:not(.clean) #view{touch-action:none;cursor:grab}
+.near:not(.clean) #view:active{cursor:grabbing}
 #tip{top:18%;font-size:14px}
 #tip:not(:empty){padding:9px 20px;background:#211f1aaa}
-#room.clean :is(.brand,#sound,footer,#objects,#return,.shade,#tip){display:none}
+#room.clean :is(.brand,#sound,footer,#objects,#windowTools,.shade,#tip){display:none}
 #room.clean #quiet{opacity:.25}
 #room.clean #quiet:is(:hover,:focus-visible){opacity:1}
 #journal{width:min(440px,91vw);border:0;padding:0;background:#faf5e9;color:#45372a;box-shadow:0 24px 90px #1c100976;border-radius:4px 14px 14px 4px}
@@ -83,7 +88,7 @@ textarea{width:100%;height:min(255px,32dvh);border:0;outline:none;line-height:32
   .tools{gap:8px}
   .round{height:40px;width:40px}
   .shade{background:linear-gradient(180deg,#17151088,transparent 22%,transparent 68%,#160e06a1 86%,#0f0a07ed)}
-  #return{top:calc(var(--top) + 56px)}
+  #windowTools{top:calc(var(--top) + 56px)}
   #tip{top:calc(var(--top) + 110px)}
 }
 @media(max-width:370px){#period{display:none}.weather button{padding-inline:8px}}
@@ -95,7 +100,8 @@ textarea{width:100%;height:min(255px,32dvh);border:0;outline:none;line-height:32
   .weather button{padding:6px 8px}
   .weather svg,#period{display:none}
   #clock{font-size:24px}
-  #return{top:var(--top);padding:6px 12px}
+  #windowTools{top:var(--top)}
+  #windowTools button{padding:6px 12px}
   #tip{top:23%}
   .stops{font-size:11px}
 }
@@ -106,10 +112,21 @@ textarea{width:100%;height:min(255px,32dvh);border:0;outline:none;line-height:32
   @keyframes open{from{opacity:.4;transform:translateY(16px) rotate(-1deg)}}
 }
 @media(max-aspect-ratio:2/3){
+  #window{width:13%}
   .backdrop{background:linear-gradient(#191b19,#3b352a 25%,#453428 65%,#181816)}
   #lamp span{transform:translateX(18%)}
   #tea span{transform:translateX(-18%)}
   #window span{transform:translateX(-17%)}
   #room:not(.clean) footer:before{content:'轻触光点，探索房间';position:absolute;bottom:calc(100% + 5vh);width:100%;text-align:center;font-size:13px;letter-spacing:.12em;color:#ece5d9;pointer-events:none}
-  #room:has(#return:not([hidden])) footer:before{display:none}
+  #room.near footer:before{content:'左右拖动，开关窗户'}
+}
+@media(max-width:620px){
+  #windowTools{top:calc(var(--top) + 48px)}
+  #windowTools button{font-size:14px;padding:9px 13px}
+  #room.near #tip{top:calc(var(--top) + 98px)}
+}
+@media(max-width:470px){
+  .stops{display:flex;justify-content:space-between}
+  .stops button{position:static;transform:none}
+  .stops button:last-child{margin:0}
 }

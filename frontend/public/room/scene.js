@@ -1,5 +1,6 @@
 // All geometry uses the camera's 1672 × 941 coordinate system.
 class RoomScene {
+  static travel = 316
   constructor(canvas) {
     this.ctx = canvas.getContext('2d', {alpha: false})
     this.base = document.createElement('canvas')
@@ -78,7 +79,7 @@ class RoomScene {
   }
 
   draw(state,dt,time) {
-    const {minute,cloud,lamp,rain,windX,windY,heat} = state
+    const {minute,cloud,lamp,rain,windX,windY,heat,opening} = state
     this.expose(minute,cloud,lamp)
     const c = this.ctx
     c.drawImage(this.base,0,0)
@@ -93,7 +94,9 @@ class RoomScene {
     c.clip(this.right)
     c.drawImage(this.base,933+windX,22+windY,445,443,904,0,510,520)
     c.restore()
-    if (rain>.001) this.rain(c,dt,rain)
+    const offset = RoomScene.travel*opening
+    if (rain>.001) this.rain(c,dt,rain,offset)
+    if (offset>0) this.sash(c,offset)
     if (this.sun>.03 && cloud<.95) {
       c.save()
       c.fillStyle = '#fffad5'
@@ -109,10 +112,36 @@ class RoomScene {
     if (heat>.01) this.steam(c,time,heat)
   }
 
-  rain(c,dt,amount) {
+  // A sliding sash passes behind the fixed left pane. The view outside and
+  // the original centre post stay put. Sample the frame in the current light.
+  sash(c,offset) {
     c.save()
     c.clip(this.glass)
-    c.globalAlpha = amount*.12
+    const edge = 1410-offset
+    const rear = 886-offset
+    c.fillStyle = 'rgba(23,32,34,.17)'
+    c.fillRect(rear,0,909-rear,516)
+    const reflection = c.createLinearGradient(rear,0,edge,220)
+    reflection.addColorStop(0,'rgba(203,222,227,.12)')
+    reflection.addColorStop(.5,'rgba(203,222,227,0)')
+    reflection.addColorStop(1,'rgba(234,237,228,.06)')
+    c.fillStyle = reflection
+    c.fillRect(rear,0,edge-rear,516)
+    // The outer lip casts a narrow shadow along the glass.
+    for (const x of [rear,edge]) {
+      c.fillStyle = 'rgba(11,15,15,.24)'
+      c.fillRect(x-5,0,33,516)
+      c.drawImage(this.base,872,0,23,514,x,0,23,516)
+      c.fillStyle = 'rgba(252,238,203,.22)'
+      c.fillRect(x+21,0,1.5,516)
+    }
+    c.restore()
+  }
+
+  rain(c,dt,amount,offset) {
+    c.save()
+    c.clip(this.glass)
+    c.globalAlpha = amount*.07
     c.fillStyle = '#a7b7c9'
     c.fillRect(340,0,1080,520)
     c.globalAlpha = amount*.44
@@ -129,7 +158,11 @@ class RoomScene {
     }
     c.stroke()
 
-    // Beads cling to the pane, then gather speed and leave a fine wet trail.
+    // Rain outside remains visible through the opening. Condensation and
+    // beads travel with their glass, never hanging in the open air.
+    c.globalAlpha = amount*.08
+    c.fillRect(340,0,529,520)
+    c.fillRect(908-offset,0,502,520)
     for (const d of this.drops) {
       d.wait -= dt
       if (d.wait<0) {
@@ -146,7 +179,9 @@ class RoomScene {
           d.wait = 1+Math.random()*4
         }
       }
-      const {x,y,radius:r,speed} = d
+      if (d.x>868 && d.x<908) continue
+      const {y,radius:r,speed} = d
+      const x = d.x>=908 ? d.x-offset : d.x
       c.globalAlpha = amount*.26
       if (speed) {
         c.lineWidth = 1

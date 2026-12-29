@@ -44,7 +44,7 @@ class Ambience {
     return this.enabled
   }
 
-  update({rain,minute,zoom}) {
+  update({rain,minute,zoom,opening}) {
     if (!this.enabled) return
     const now = this.ctx.currentTime
     if (now<this.nextUpdate) return
@@ -53,7 +53,9 @@ class Ambience {
     const breeze = .5+.2*Math.sin(now*.54)+.27*Math.sin(now*.21)
     const levels = [.095+breeze*.055, .014+.12*rain+breeze*.014, .002+.042*rain]
     this.bands.forEach((band,i)=>{
-      const level = levels[i]*(1+zoom*.5)*(day || rain>.2 ? 1 : .63)
+      // With the window open, less of the higher-frequency street and rain
+      // noise is filtered out by the glass, even back at the desk.
+      const level = levels[i]*(1+zoom*.35)*(1+opening*(.28+i*.48))*(day || rain>.2 ? 1 : .63)
       band.gain.setTargetAtTime(level,now,.28)
     })
     if (rain>.4 && Math.random()<.55) this.tap(500+Math.random()*1700,.035,.1)

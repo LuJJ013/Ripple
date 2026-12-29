@@ -1,16 +1,30 @@
 const $ = id => document.getElementById(id)
 const room = $('room')
 const camera = $('camera')
-const scene = new RoomScene($('view'))
 const audio = new Ambience()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const state = {
-  minute:980, lamp:0, rain:0, cloud:0, windX:0, windY:0, heat:0, zoom:0
+const dayMinutes = 24*60
+const hour = $('hour')
+const wrap = m => (m+dayMinutes)%dayMinutes
+// Keep the evening, midnight and early hours contiguous on the slider.
+const onTrack = m => m<Number(hour.min) ? m+dayMinutes : m
+const skies = {
+  clear: {cloud:0,rain:0},
+  cloud: {cloud:.63,rain:0},
+  rain: {cloud:1,rain:1}
 }
-let weather = 'clear'
+const weatherButtons = [...document.querySelectorAll('[data-weather]')]
+let weather = weatherButtons[Math.floor(Math.random()*weatherButtons.length)].dataset.weather
+const scene = new RoomScene($('view'))
+const state = {
+  minute:980, lamp:0, ...skies[weather], windX:0, windY:0, heat:0, zoom:0, opening:0
+}
 let lampOn = false
 let closeUp = false
-let playing = false
+let windowOpen = false
+let windowDrag = null
+let playing = true
+let scrubbing = false
 let simmer = 0
 let seek = null
 let hintTimer = 0
@@ -68,14 +82,17 @@ function showTime() {
     m<1020?'午后':m<1150?'傍晚':'夜晚'
   $('period').textContent = period
   $('clock').textContent = clock
-  $('hour').value = m
-  $('hour').setAttribute('aria-valuetext',period+' '+clock)
-  $('hour').style.setProperty('--progress',m/1439*100+'%')
+  hour.value = onTrack(m)
+  hour.setAttribute('aria-valuetext',period+' '+clock)
+  hour.style.setProperty('--progress',trackPercent(m))
+}
+
+function trackPercent(m) {
+  return (onTrack(m)-Number(hour.min))/(hour.max-hour.min)*100+'%'
 }
 
 function setPlay(value) {
   playing = value
-  seek = null
   pressed($('play'),playing)
   $('play').title = playing?'暂停时间':'播放时间'
   $('play').setAttribute('aria-label',$('play').title)
@@ -83,11 +100,44 @@ function setPlay(value) {
 
 function look(value) {
   closeUp = value
+  windowDrag = null
   px = py = 0
   $('objects').hidden = value
-  $('return').hidden = !value
-  if (value) $('return').focus({preventScroll:true})
+  $('windowTools').hidden = !value
+  room.classList.toggle('near',value)
+  if (value) $('slide').focus({preventScroll:true})
   else $('window').focus({preventScroll:true})
+}
+
+function slide(open) {
+  windowDrag = null
+  windowOpen = open
+  $('slide').querySelector('span').textContent = open?'关上窗户':'拉开窗户'
+  $('slide').classList.toggle('open',open)
+  audio.tap(420,.16,.32)
+}
+
+function bindWindow() {
+  const view = $('view')
+  $('slide').onclick = ()=>slide(!windowOpen)
+  view.onpointerdown = e=>{
+    if (!closeUp || !e.isPrimary || e.button!==0 || room.classList.contains('clean')) return
+    view.setPointerCapture(e.pointerId)
+    windowDrag = {id:e.pointerId, x:e.clientX, start:state.opening}
+  }
+  view.onpointermove = e=>{
+    if (windowDrag?.id!==e.pointerId) return
+    const travel = Math.min(viewWidth*.5, view.getBoundingClientRect().width*RoomScene.travel/1672)
+    state.opening = Math.max(0,Math.min(1,windowDrag.start+(windowDrag.x-e.clientX)/travel))
+  }
+  view.onlostpointercapture = e=>{
+    if (windowDrag?.id===e.pointerId) slide(state.opening>=.5)
+  }
+}
+
+function selectSky(value) {
+  weather = value
+  for (const b of weatherButtons) pressed(b,b.dataset.weather===weather)
 }
 
 function toggleControls() {
@@ -99,26 +149,36 @@ function toggleControls() {
 }
 
 function interact() {
-  $('hour').oninput = e => {
-    setPlay(false)
-    state.minute = Number(e.target.value)
+  // A drag or note temporarily suspends the clock, without losing play/pause.
+  hour.onpointerdown = e=>{
+    if (!e.isPrimary || e.button!==0) return
+    scrubbing = true
+    seek = null
+    hour.setPointerCapture(e.pointerId)
+  }
+  hour.onlostpointercapture = ()=>{scrubbing = false}
+  hour.oninput = ()=>{
+    seek = null
+    state.minute = wrap(Number(hour.value))
     showTime()
+  }
+  hour.onkeydown = e=>{
+    const next = e.key==='ArrowRight' || e.key==='ArrowUp'
+    const prev = e.key==='ArrowLeft' || e.key==='ArrowDown'
+    if ((next && hour.value===hour.max) || (prev && hour.value===hour.min)) {
+      e.preventDefault()
+      hour.value = next?hour.min:hour.max
+      hour.oninput()
+    }
   }
   $('play').onclick = ()=>setPlay(!playing)
   for (const b of document.querySelectorAll('[data-minute]')) {
-    b.style.left = 100*Number(b.dataset.minute)/1439+'%'
-    b.onclick = ()=>{
-      setPlay(false)
-      seek = Number(b.dataset.minute)
-    }
+    b.style.left = trackPercent(Number(b.dataset.minute))
+    b.onclick = ()=>{seek = Number(b.dataset.minute)}
   }
-  const options = document.querySelectorAll('[data-weather]')
-  for (const b of options) {
-    b.onclick = ()=>{
-      weather = b.dataset.weather
-      options.forEach(el=>pressed(el,el===b))
-    }
-  }
+  selectSky(weather)
+  for (const b of weatherButtons) b.onclick = ()=>selectSky(b.dataset.weather)
+  bindWindow()
   $('lamp').onclick = ()=>{
     lampOn = !lampOn
     pressed($('lamp'),lampOn)
@@ -135,7 +195,7 @@ function interact() {
     audio.pour()
   }
   $('book').onclick = ()=>{
-    setPlay(false)
+    seek = null
     $('stamp').textContent = $('clock').textContent+'　·　'+
       document.querySelector('[data-weather][aria-pressed=true]').ariaLabel
     $('journal').showModal()
@@ -157,6 +217,7 @@ function interact() {
     }
   }
   room.onpointermove = e=>{
+    if (windowDrag || scrubbing) return
     px = e.clientX/viewWidth*2-1
     py = e.clientY/viewHeight*2-1
   }
@@ -193,23 +254,25 @@ function render(now) {
     if (still || Math.abs(value-target)<.001) return target
     return value+(target-value)*(1-Math.exp(-speed*dt))
   }
-  if (playing || seek!==null) {
-    if (playing) state.minute = (state.minute+dt*15)%1440
-    else {
-      state.minute = approach(state.minute,seek,9)
-      if (Math.abs(state.minute-seek)<.45) {
+  if (!scrubbing && !$('journal').open && (playing || seek!==null)) {
+    if (seek!==null) {
+      // Signed shortest distance on the clock, including the midnight seam.
+      const distance = wrap(seek-state.minute+720)-720
+      state.minute = wrap(state.minute+approach(0,distance,9))
+      if (still || Math.abs(distance)<.45) {
         state.minute = seek
         seek = null
       }
-    }
+    } else state.minute = wrap(state.minute+dt*15)
     showTime()
   }
   posX = still?0:approach(posX,px,6)
   posY = still?0:approach(posY,py,6)
   state.zoom = approach(state.zoom,closeUp?1:0,6)
+  if (!windowDrag) state.opening = approach(state.opening,windowOpen?1:0,6)
   state.lamp = approach(state.lamp,lampOn?1:0,14)
-  state.cloud = approach(state.cloud,weather==='clear' ? 0 : weather==='cloud' ? .63 : 1,2)
-  state.rain = approach(state.rain,weather==='rain'?1:0,2.2)
+  state.cloud = approach(state.cloud,skies[weather].cloud,2)
+  state.rain = approach(state.rain,skies[weather].rain,2.2)
   simmer = Math.max(0,simmer-dt)
   state.heat = approach(state.heat,Math.min(1,simmer/14),3)
   frameCamera()

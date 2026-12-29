@@ -33,25 +33,31 @@
         </button>
       </div>
     </header>
-    <button id="return" hidden>←　回到书桌</button>
+    <div id="windowTools" hidden>
+      <button id="return">← 回到书桌</button>
+      <button id="slide" title="也可以在窗边左右拖动">
+        <svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 9l-3 3 3 3m-3-3h12"/></svg>
+        <span>拉开窗户</span>
+      </button>
+    </div>
     <aside id="tip" role="status"></aside>
     <footer>
       <div class="time"><output id="clock" for="hour" aria-live="off">16:20</output><span id="period">午后</span></div>
       <div class="timeline">
-        <button id="play" class="round" aria-label="播放时间" title="播放时间" aria-pressed="false">
+        <button id="play" class="round" aria-label="暂停时间" title="暂停时间" aria-pressed="true">
           <svg viewBox="0 0 24 24"><path class="off" fill="currentColor" d="M7 5v14l12-7z"/><path class="on" stroke-width="3" d="M8 5v14m8-14v14"/></svg>
         </button>
         <div class="track">
-          <input id="hour" type="range" min="0" max="1439" value="980" aria-label="一天中的时间">
+          <input id="hour" type="range" min="240" max="1679" value="980" aria-label="一天中的时间">
           <div class="stops">
-            <button data-minute="0">深夜</button>
             <button data-minute="360">清晨</button><button data-minute="720">正午</button>
             <button data-minute="1080">傍晚</button><button data-minute="1290">夜晚</button>
+            <button data-minute="0">深夜</button>
           </div>
         </div>
       </div>
       <div class="weather" role="group" aria-label="天气">
-        <button aria-label="晴天" aria-pressed="true" data-weather="clear">
+        <button aria-label="晴天" aria-pressed="false" data-weather="clear">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>晴
         </button>
         <button aria-label="多云" aria-pressed="false" data-weather="cloud">

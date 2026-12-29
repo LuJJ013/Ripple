@@ -10,8 +10,8 @@ before(async()=>{
 })
 after(()=>browser?.close())
 
-async function open(t,width,height,reducedMotion='reduce') {
-  const page=await browser.newPage({viewport:{width,height},reducedMotion})
+async function open(t,width,height,reducedMotion='reduce',hasTouch=false) {
+  const page=await browser.newPage({viewport:{width,height},reducedMotion,hasTouch})
   const errors=[]
   page.setDefaultTimeout(6000)
   page.on('pageerror',e=>errors.push(e.message))
@@ -22,13 +22,17 @@ async function open(t,width,height,reducedMotion='reduce') {
   return page
 }
 
-test('分开调节时间、台灯和天气，支持暂停与回到深夜',async t=>{
+test('进入后自动走时，手动暂停时可以独立调节灯光、天气与时间',async t=>{
   const p=await open(t,1280,760)
   const picture=async()=>{
     // Sample an area away from the controls and the object's hotspot.
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))))
     return p.screenshot({clip:{x:395,y:320,width:210,height:210}})
   }
+  assert.equal(await p.getAttribute('#play','aria-pressed'),'true')
+  const start=await p.inputValue('#hour')
+  await p.waitForFunction(m=>document.querySelector('#hour').value!==m,start)
+  await p.click('#play')
   const day=await picture()
   await p.getByRole('button',{name:'夜晚'}).click()
   await p.getByText('21:30').waitFor()
@@ -44,10 +48,118 @@ test('分开调节时间、台灯和天气，支持暂停与回到深夜',async 
   await p.click('#play')
   assert.equal(await p.getAttribute('#play','aria-pressed'),'false')
   await p.locator('#hour').press('Home')
-  assert.equal(await p.innerText('#clock'),'00:00')
+  assert.equal(await p.innerText('#clock'),'04:00')
+  await p.locator('#hour').press('ArrowLeft')
+  assert.equal(await p.innerText('#clock'),'03:59')
+  await p.locator('#hour').press('ArrowRight')
+  assert.equal(await p.innerText('#clock'),'04:00')
   await p.locator('#hour').press('End')
   await p.click('#play')
-  await p.waitForFunction(()=>Number(document.querySelector('#hour').value)<10)
+  await p.waitForFunction(()=>Number(document.querySelector('#hour').value)<260)
+})
+
+test('每次打开在三种天气间随机选择，第一帧即与选中的天气一致',async t=>{
+  const p=await open(t,980,700)
+  // Control just the first random draw on each load, independent of the particles.
+  await p.addInitScript(()=>{
+    const original=Math.random
+    Math.random=()=>{
+      Math.random=original
+      return Number(window.name)
+    }
+  })
+  for (const [sample,expected] of [[.1,'clear'],[.55,'cloud'],[.99,'rain']]) {
+    await p.evaluate(n=>{window.name=String(n)},sample)
+    await p.reload()
+    await p.locator('#loading').waitFor({state:'hidden'})
+    assert.equal(await p.locator('[data-weather][aria-pressed=true]').getAttribute('data-weather'),expected)
+    assert.equal(await p.evaluate(()=>state.rain),expected==='rain'?1:0)
+    assert.equal(await p.evaluate(()=>state.cloud),expected==='clear' ? 0 : expected==='cloud' ? .63 : 1)
+  }
+})
+
+test('夜晚与深夜双向跳转均跨越午夜，拖动后恢复自动推进',async t=>{
+  const p=await open(t,1280,720,'no-preference')
+  await p.click('#play')
+  await p.click('[data-minute="1290"]')
+  await p.getByText('21:30').waitFor()
+  await p.evaluate(()=>{
+    window.samples=[]
+    const track=()=>{
+      window.samples.push([state.minute,scene.sun])
+      window.sampleFrame=requestAnimationFrame(track)
+    }
+    track()
+  })
+  await p.click('[data-minute="0"]')
+  await p.getByText('00:00').waitFor()
+  await p.click('[data-minute="1290"]')
+  await p.getByText('21:30').waitFor()
+  const frames=await p.evaluate(()=>{cancelAnimationFrame(window.sampleFrame);return window.samples})
+  assert.ok(frames.length>2)
+  assert.ok(frames.every(([m,sun])=>(m>=1290 || m===0) && sun===0))
+  const bar=await p.locator('#hour').boundingBox()
+  await p.click('#play')
+  await p.mouse.move(bar.x+bar.width*.73,bar.y+bar.height/2)
+  await p.mouse.down()
+  await p.mouse.move(bar.x+bar.width*.83,bar.y+bar.height/2,{steps:6})
+  const held=await p.inputValue('#hour')
+  assert.ok(Number(held)>1400 && Number(held)<1455,'拖动到午夜附近')
+  await p.waitForTimeout(240)
+  assert.equal(await p.inputValue('#hour'),held)
+  await p.mouse.up()
+  await p.waitForFunction(m=>Number(document.querySelector('#hour').value)>m,Number(held))
+  assert.equal(await p.getAttribute('#play','aria-pressed'),'true')
+})
+
+test('滑窗可按键开关、拖动及保持状态，写字时临时停表',async t=>{
+  const p=await open(t,390,844)
+  await p.click('#window')
+  await p.getByRole('button',{name:'拉开窗户'}).click()
+  await p.waitForFunction(()=>state.opening===1)
+  await p.click('#return')
+  await p.click('#window')
+  await p.getByRole('button',{name:'关上窗户'}).click()
+  await p.waitForFunction(()=>state.opening===0)
+  for (const [from,to,expected] of [[320,70,1],[70,320,0]]) {
+    await p.mouse.move(from,360)
+    await p.mouse.down()
+    await p.mouse.move(to,360,{steps:5})
+    await p.mouse.up()
+    await p.waitForFunction(n=>state.opening===n,expected)
+  }
+  await p.click('#return')
+  await p.click('#book')
+  const frozen=await p.inputValue('#hour')
+  await p.waitForTimeout(220)
+  assert.equal(await p.inputValue('#hour'),frozen)
+  await p.keyboard.press('Escape')
+  await p.waitForFunction(m=>document.querySelector('#hour').value!==m,frozen)
+})
+
+test('触屏下可滑窗和拖动时间轴，镜头返回后页面不偏移',async t=>{
+  const p=await open(t,390,844,'reduce',true)
+  const input=await p.context().newCDPSession(p)
+  async function swipe(x,y,dx) {
+    const touch=(type,x)=>input.send('Input.dispatchTouchEvent',{
+      type,touchPoints:type==='touchEnd'?[]:[{x,y}]
+    })
+    await touch('touchStart',x)
+    for (let i=1;i<=6;i++) await touch('touchMove',x+dx*i/6)
+    await touch('touchEnd')
+  }
+  await p.tap('#window')
+  await p.waitForFunction(()=>state.zoom===1)
+  await swipe(285,360,-190)
+  await p.waitForFunction(()=>state.opening===1)
+  await p.tap('#return')
+  assert.equal(await p.locator('#room').evaluate(el=>el.scrollLeft),0)
+  await p.tap('#play')
+  const bar=await p.locator('#hour').boundingBox()
+  await swipe(bar.x+bar.width*.72,bar.y+bar.height/2,bar.width*.12)
+  assert.ok(Number(await p.inputValue('#hour'))>1420)
+  await p.tap('#play')
+  await p.waitForFunction(()=>Number(document.querySelector('#hour').value)>1470)
 })
 
 test('移动视角、走近窗边、开关声音、添茶和临时记录',async t=>{
@@ -83,7 +195,7 @@ test('竖屏和横屏下，四个物件、时段和天气控件都可以点到',
   for (const [width,height] of [[320,640],[390,844],[820,410],[1024,768],[1920,810],[2560,900]]) {
     await p.setViewportSize({width,height})
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-    const blocked=await p.evaluate(()=>Array.from(document.querySelectorAll('main button:not([hidden])')).filter(b=>{
+    const blocked=await p.evaluate(()=>Array.from(document.querySelectorAll('main button')).filter(b=>!b.closest('[hidden]')).filter(b=>{
       const {left,top,width,height}=b.getBoundingClientRect()
       return !b.contains(document.elementFromPoint(left+width/2,top+height/2))
     }).map(b=>b.id||b.textContent))
