@@ -6,7 +6,7 @@ import {message,type Moment} from './path'
 import {download} from './reflection'
 import {journal,maxBytes,replaceCurrent,snapshots,title,verify,type Snapshot} from './vault'
 
-const props=defineProps<{save?:Save;events?:Moment[];disabled?:boolean}>()
+const props=defineProps<{save?:Save;events?:Moment[];disabled?:boolean;compact?:boolean}>()
 const emit=defineEmits<{pause:[]}>()
 const list=ref<Snapshot[]>([])
 const error=ref('')
@@ -58,7 +58,7 @@ function backup(row?:Snapshot){
 </script>
 <template>
   <details class="vault" @toggle="toggle">
-    <summary>我的档案 · 新开、备份与恢复</summary>
+    <summary><template v-if="compact"><FolderOpen/>我的档案</template><template v-else>我的档案 · 新开、备份与恢复</template></summary>
     <fieldset :disabled="disabled || checking">
       <p>副本只存在当前浏览器。换设备或清除浏览记录前，请先下载 JSON。文件包含原始自述和所有分支，请妥善保存。</p>
       <div class="buttons">

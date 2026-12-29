@@ -1,5 +1,6 @@
-.playingPage{width:min(1120px,100%);padding:0 32px;margin:auto;position:relative}
-body:has(.playingPage)::after{background:linear-gradient(105deg,#10162b 12%,#10162bee 43%,#10162bb0 85%),linear-gradient(0deg,#10162b,transparent 70%);position:fixed;inset:0;height:auto}
+.playingPage{width:min(1120px,100%);padding:0 32px;margin:auto;position:relative;--gold:#f3d7a7;--muted:#c8c4bc;--line:#f7ebd531;--input:#161713a8}
+body:has(.playingPage)::before{position:fixed;inset:0;width:100%;height:auto;background:url(/train/carriage.png) center/cover}
+body:has(.playingPage)::after{background:linear-gradient(105deg,#171813e8 20%,#201e19a6 100%),linear-gradient(0deg,#19171380,transparent 70%);position:fixed;inset:0;height:auto}
 .playingPage header{padding:25px 0 32px;height:auto}
 .playingPage footer{padding:25px 0}
 .playingPage section{width:100%;margin:0;overflow-wrap:anywhere;min-width:0}
@@ -16,11 +17,11 @@ body:has(.playingPage)::after{background:linear-gradient(105deg,#10162b 12%,#101
 .game .profile-card .sheet{text-align:left;margin-top:12px;padding:10px 18px;font-size:14px}
 .game .profile-card summary{color:var(--gold)}
 .game summary{cursor:pointer;color:#dfe3f1;padding:6px 0}
-.game .sheet{background:linear-gradient(112deg,#262f4dec,#1d2740d9);min-width:0;padding:24px 26px}
+.game .sheet{background:#282824e8;min-width:0;padding:24px 26px}
 .game fieldset{margin:0}
 .game .toolbar{flex-wrap:wrap;gap:12px 24px;margin:16px 0 18px}
 .game .toolbar label,.game .toolbar span{color:var(--muted);font-size:14px}
-.game select{border:1px solid var(--line);background:#222b46;border-radius:10px;padding:7px 10px;font:inherit;color:#ffecd4;cursor:pointer}
+.game select{border:1px solid var(--line);background:#30302b;border-radius:10px;padding:7px 10px;font:inherit;color:#ffecd4;cursor:pointer}
 .game .stage-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
 .game .stage-grid>*{min-width:0}
 .game .segments{flex-wrap:wrap;gap:9px;margin:18px 0}

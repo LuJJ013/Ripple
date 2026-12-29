@@ -93,7 +93,7 @@ onUnmounted(()=>controller?.abort())
 .category{flex-wrap:wrap;gap:4px 12px;margin:10px 0 0}
 .game .category label{margin:0;color:var(--muted);font-size:13px;gap:6px}
 .category select{padding:5px 6px;max-width:100%}
-.directions input:not([type=checkbox]){min-width:0;font-size:14px;background:#10162baa;border-radius:6px;padding:8px}
+.directions input:not([type=checkbox]){min-width:0;font-size:14px;background:var(--input);border-radius:6px;padding:8px}
 .directions input:focus{outline:1px solid var(--gold)}
 .directions summary{font-size:13px}
 .directions details input,.directions details small{margin:6px 0}

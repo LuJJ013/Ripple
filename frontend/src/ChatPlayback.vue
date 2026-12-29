@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onUnmounted,ref,watch} from 'vue'
 import {ArrowDown,ArrowRight,ChevronRight,Clock3,FastForward,History,MessageCircle,
-  Pause,Play,RotateCcw,SlidersHorizontal,StepForward,X} from '@lucide/vue'
+  Pause,Play,RotateCcw,SlidersHorizontal,StepForward,X,Compass,Footprints} from '@lucide/vue'
 import {chosen,type Moment,type Path,type Result} from './path'
-import {Compass,Footprints} from '@lucide/vue'
 import FreeAction from './FreeAction.vue'
 import './chat.css'
 
@@ -125,7 +124,7 @@ onUnmounted(()=>observer?.disconnect())
       </div>
       <div ref="stream" class="chat-scroll" @scroll.passive="checkPosition" tabindex="0" aria-label="推演消息">
         <div ref="months" class="chat-inner" role="log" aria-label="聊天记录" aria-relevant="additions">
-          <div v-if="focus" class="chat-outgoing chat-initial"><div class="chat-say">{{focus}}</div></div>
+          <div v-if="focus && !preview" class="chat-outgoing chat-initial"><div class="chat-say">{{focus}}</div></div>
           <div v-for="e in events" :key="e.month" :data-month="e.month" class="chat-month">
             <div class="date-rule"><span>{{date(e.date)}} · 第 {{e.month}} 个月</span></div>
             <template v-if="e.decision">
@@ -157,12 +156,16 @@ onUnmounted(()=>observer?.disconnect())
             </div>
           </div>
           <div class="waiting-message" v-if="pending" :key="'p'+pending.month">
-            <div class="date-rule"><span>第 {{pending.month}} 个月 · {{pending.context}}</span></div>
             <div v-if="pending.options[0].id==='A'" class="fork-title">
-              <b>{{age?Number(age)+Math.floor(pending.month/12)+' 岁':'第 '+pending.month+' 月'}}</b>
+              <b>第 {{pending.month}} 月<template v-if="age"> · {{Number(age)+Math.floor(pending.month/12)}} 岁</template>　/　{{pending.context}}</b>
               <h2>{{pending.month===2?(preview?'要不要搬去海边住一年？':focus):'这一年，要换个方向吗？'}}</h2>
+              <p>{{preview && pending.month===2 ? '选一条路，看看一年后你会在哪里。' : pending.prompt}}</p>
+              <small>每周可安排 {{last.after.weeklyHours}} 小时{{preview && pending.month===2?' · 选择后自动推演到年末':''}}</small>
             </div>
-            <div class="chat-incoming"><img src="/future.svg" alt=""><div class="chat-say">{{preview && pending.month===2 ? '搬走，还是留下？选一次，后面几个月自动推演到年末。' : pending.prompt}}<small v-if="pending.options[0].id==='A'">每周可安排 {{last.after.weeklyHours}} 小时</small></div></div>
+            <template v-else>
+              <div class="date-rule"><span>第 {{pending.month}} 个月 · {{pending.context}}</span></div>
+              <div class="chat-incoming"><img src="/future.svg" alt=""><div class="chat-say">{{pending.prompt}}</div></div>
+            </template>
             <div v-if="thinking" class="aside-note">
               <button aria-label="收起提醒" @click="nudge"><X/></button>
               <b>给自己十秒钟</b>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { ArrowLeft, ArrowRight, Play, LockKeyhole, Sparkles } from '@lucide/vue'
 
 import Timeline from './Timeline.vue'
 import Game from './Game.vue'
 import Vault from './Vault.vue'
 import Interview from './Interview.vue'
+import TrainScene from './TrainScene.vue'
 import {summary,type Profile} from './profile'
 import {api,message,type Path,type Scenes} from './path'
 import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
@@ -20,7 +21,8 @@ const saved=ref<Save>()
 const demo=ref<Save>()
 let readError=''
 try{saved.value=readSave()} catch{readError='无法读取档案，原有记录未被覆盖。'}
-const stage=ref<'write'|'edit'|'interview'|'story'|'demo'>(saved.value?'story':'write')
+const stage=ref<'menu'|'write'|'edit'|'interview'|'story'|'demo'>(saved.value?'story':'menu')
+const opening=computed(()=>['menu','write','edit','interview'].includes(stage.value))
 const activeGame=computed(()=>stage.value==='story' && saved.value && (!saved.value.journey?.through || saved.value.journey.version===4))
 const text=ref(saved.value?.text || '')
 const origin=ref<Origin>({...saved.value?.origin || empty()})
@@ -35,6 +37,11 @@ const prompts=[
 ]
 const placeholder='写下你一直想试，却迟迟没做的事…'
 function go(next:typeof stage.value){ error.value=''; stage.value=next }
+const draft=ref<HTMLTextAreaElement>()
+function startWriting(){
+  go('write')
+  nextTick(()=>draft.value?.focus())
+}
 function restore(){
   if(!saved.value) return
   text.value=saved.value.text; origin.value={...saved.value.origin}; go('story')
@@ -46,11 +53,13 @@ async function tryDemo(){
   try{
     const sample={...empty(),wish:'想去海边生活一年',question:'搬到海边，还是把现在的生活过得不一样？'}
     const info=await api<Scenes>('scenarios',sample)
+    const move=info.directions.MOVE
     const date=today()
     const {start,seed}=newJourney(date)
     const journey:Path={version:4,id:crypto.randomUUID(),name:'海边的一年',scenario:'MOVE',years:1,life:{a:'MOVE',b:'GENERAL'},
       start,seed,through:1,answers:{},hours:{},changes:{},awaiting:true,automatic:false,
-      conditions:{weeklyHours:5,allowContacts:false,allowCosts:false},directions:info.directions.MOVE}
+      conditions:{weeklyHours:5,allowContacts:false,allowCosts:false},
+      directions:{a:{...move.a,name:'去海边试住'},b:{...move.b,name:'留下来，换种过法'}}}
     demo.value={text:'',origin:sample,date,journey}
     go('demo')
   }catch(e){error.value=message(e)}
@@ -58,7 +67,8 @@ async function tryDemo(){
 }
 function leaveDemo(){
   demo.value=undefined
-  go('write')
+  if(saved.value) restore()
+  else startWriting()
 }
 function send(e:KeyboardEvent){
   if(e.isComposing || e.keyCode===229) return
@@ -111,37 +121,46 @@ function erase(){
 </script>
 
 <template>
-  <main :class="{opening:stage==='write',playingPage:activeGame || stage==='demo'}">
-    <header><div class="logo"><img src="/fork.svg" alt="">WhatIf</div><span>{{stage==='demo'?'试玩':stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
-    <section v-if="stage==='write'">
-      <div class="kicker">人生推演　 /　 从此刻出发</div>
-      <h1 class="title" aria-label="如果，换一条路呢？">如果，<br><em>换一条路</em>呢？</h1>
-      <p class="lead">如果能重来一次，你还会做出同样的选择吗？</p>
+  <main :class="{opening,cover:stage==='menu',playingPage:activeGame || stage==='demo'}">
+    <TrainScene v-if="opening" :menu="stage==='menu'"/>
+    <header><div class="logo"><img v-if="!opening" src="/fork.svg" alt="">WhatIf</div><span>{{stage==='demo'?'试玩':stage==='story' && saved?.journey?.through ? '人生推演' : '序章 · 此刻'}}</span></header>
+    <section v-if="stage==='menu'" class="menu">
+      <h1 class="title" aria-label="如果，换一条路呢？">如果，<br>换一条路呢？</h1>
+      <div class="launch">
+        <button v-if="saved" class="primary" :disabled="busy" @click="restore">继续我的故事<ArrowRight/></button>
+        <button v-else class="primary" :disabled="busy" @click="startWriting">{{text?'继续写我的故事':'开始我的故事'}}<ArrowRight/></button>
+        <button type="button" class="demo" :disabled="busy" @click="tryDemo">
+          <Play fill="currentColor"/>{{busy?'准备中…':'试玩一年'}}
+        </button>
+      </div>
+      <Vault v-if="!readError" :save="saved" :disabled="busy" compact/>
+    </section>
+    <section v-else-if="stage==='write'" class="compose">
+      <div class="kicker">序章　/　此刻</div>
+      <h1><label for="self">最近，你在犹豫什么？</label></h1>
+      <p class="lead">写一句话就好。你可以在下一步修改。</p>
       <form @submit.prevent="extract">
         <div class="sheet">
-          <label for="self">最近，你在犹豫什么？</label>
-          <textarea id="self" @keydown.enter.exact="send" v-model="text" :disabled="busy" maxlength="600" :placeholder="placeholder"></textarea>
+          <textarea ref="draft" id="self" @keydown.enter.exact="send" v-model="text" :disabled="busy" maxlength="600" :placeholder="placeholder"></textarea>
           <div class="line">
-            <template v-if="!text">
+            <template v-if="!text.trim()">
               <button v-for="[title,prompt] in prompts" :key="title" type="button" :disabled="busy" @click="text=prompt">{{title}}</button>
             </template>
             <template v-else>
               <label class="opt"><input type="checkbox" v-model="ai" :disabled="busy"><Sparkles/>用 AI 整理</label>
               <span>{{text.length}} / 600</span>
             </template>
-            <button class="primary" aria-label="整理我的起点" :disabled="busy || !text.trim()"><ArrowRight/></button>
           </div>
           <small v-if="ai">开启 AI 整理后，提交时会将文字发给 DeepSeek</small>
         </div>
         <div class="actions">
+          <button class="primary" :disabled="busy || !text.trim()">整理我的起点<ArrowRight/></button>
           <button type="button" :disabled="busy" @click="origin={...empty(),present:text};go('edit')">手动填写</button>
           <button v-if="saved" type="button" @click="restore" :disabled="busy">取消</button>
           <span v-if="busy" role="status">正在准备…</span>
         </div>
       </form>
-      <button v-if="!saved" type="button" class="demo" :disabled="busy" @click="tryDemo">
-        <Play fill="currentColor"/><span><small>试玩一年　·　不存档</small><b>要不要搬去海边住一年？</b></span><ArrowRight/>
-      </button>
+      <button v-if="!saved" class="back-menu" :disabled="busy" @click="go('menu')"><ArrowLeft/>返回首页</button>
       <Vault v-if="!saved && !readError" :disabled="busy"/>
     </section>
     <Game v-else-if="stage==='demo' && demo" :save="demo" preview @update="demo=$event" @leave="leaveDemo"/>
@@ -165,7 +184,7 @@ function erase(){
     </section>
     <Interview v-else-if="stage==='interview' && saved" :origin="saved.origin" :initial="saved.profile"
       @finish="finishProfile" @cancel="go('edit')"/>
-    <Game v-else-if="saved && activeGame" :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase" @profile="go('interview')"/>
+    <Game v-else-if="saved && activeGame" :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase" @profile="go('interview')" @home="go('menu')"/>
     <section v-else-if="saved">
       <div class="kicker">起点 &nbsp; / &nbsp; {{date}}</div>
       <h1>{{saved.journey?.through ? '第 '+Math.ceil(saved.journey.through/12)+' 年' : '故事从这里开始。'}}</h1>
@@ -180,8 +199,11 @@ function erase(){
       </details>
       <button v-if="!saved.journey?.through" @click="go('interview')">{{saved.profile?'修改补充信息':'补充起点信息'}}</button>
       <Timeline :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase"/>
+      <button @click="go('menu')">返回列车首页</button>
     </section>
     <p v-if="error" class="error" role="alert">{{error}}</p>
-    <footer><LockKeyhole/>{{stage==='demo'?'试玩内容只在本页有效，退出或刷新即清除':'档案仅保存在此浏览器 · 无需注册'}}</footer>
+    <footer><LockKeyhole/>{{stage==='demo'?'试玩内容只在本页有效，退出或刷新即清除':'档案仅保存在此浏览器 · 无需注册'}}
+      <a v-if="stage==='menu'" href="/room.html" target="_blank" rel="noopener">去窗边坐坐 ↗</a>
+    </footer>
   </main>
 </template>

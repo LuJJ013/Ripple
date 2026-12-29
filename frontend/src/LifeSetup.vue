@@ -80,7 +80,7 @@ function signed(n:number){return (n>0?'+':'')+n.toLocaleString('zh-CN')+' 元'}
 .life-setup>.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(137px,100%),1fr));gap:8px 12px;margin:12px 0}
 .game .life-setup>.inputs label{min-width:0;display:block;margin:0;font-size:13px;color:var(--muted)}
 .game .life-setup>label{margin:12px 0 4px}
-.game .life-setup input[type=number]{font-size:15px;background:#10162baa;border-radius:6px;padding:8px;margin-top:3px}
+.game .life-setup input[type=number]{font-size:15px;background:var(--input);border-radius:6px;padding:8px;margin-top:3px}
 .life-setup input:focus-visible{outline:1px solid var(--gold)}
 .game small.error,.game .estimate{margin:8px 0}
 .game small.error{color:#ffb9a7}

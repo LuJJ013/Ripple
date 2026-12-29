@@ -19,7 +19,7 @@ import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
 
 const props=defineProps<{save:Save;preview?:boolean}>()
-const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[];leave:[]}>()
+const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[];leave:[];home:[]}>()
 const {path,data,directions,life,toggleRoutes,rememberSetup,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
   playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s),props.preview)
 const origin=props.save.origin
@@ -292,6 +292,7 @@ function drop(p:Path){
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
     <Vault v-if="!preview" :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
     <div v-if="!preview" class="actions manage">
+      <button :disabled="locked" @click="rememberSetup();emit('home')">返回列车首页</button>
       <button :disabled="locked" @click="emit('edit')">修改起点</button>
       <button :disabled="locked" @click="emit('erase')">删除档案</button>
     </div>
