@@ -1,30 +1,44 @@
 <script setup lang="ts">
 import {computed,onMounted,onUnmounted,ref} from 'vue'
-import {ArrowRight,Volume2,VolumeX} from '@lucide/vue'
+import {ArrowRight,BookOpen,Users,Volume2,VolumeX} from '@lucide/vue'
 import type {ObjectRoom,Spot} from './sceneObjects'
 import {photos} from './scenery'
 import {useTouchSound} from './useTouchSound'
 import ScenePhoto from './ScenePhoto.vue'
 import SceneTouch from './SceneTouch.vue'
+import PianoPage from './PianoPage.vue'
 
 const props=defineProps<{room:ObjectRoom;busy:boolean}>()
 const emit=defineEmits<{answer:[id:string];leave:[]}>()
 const selected=ref<string>()
 const active=computed(()=>props.room.points.find(p=>p.option.id===selected.value))
+const extra=computed(()=>props.room.extras.find(o=>o.id===selected.value))
+const choice=computed(()=>active.value?.option ?? extra.value)
+const position=ref(.5)
 const {quiet,toggle,play,stop}=useTouchSound()
-function touch(point:ObjectRoom['points'][number]){
+function cancel(){
+  selected.value=undefined
+  stop()
+}
+function touch(point:ObjectRoom['points'][number],event:MouseEvent){
   if(props.busy) return
-  if(selected.value===point.option.id){
-    selected.value=undefined
-    stop()
-  }else{
-    selected.value=point.option.id
-    play(point.effect)
-  }
+  const box=(event.currentTarget as HTMLElement).getBoundingClientRect()
+  const x=event.detail?Math.max(0,Math.min(.999,(event.clientX-box.left)/box.width)):.5
+  const slots=point.effect==='string'?6:point.effect==='key'?25:point.effect==='swatch'?5:1
+  if(selected.value===point.option.id && Math.floor(position.value*slots)===Math.floor(x*slots)) return cancel()
+  position.value=x
+  selected.value=point.option.id
+  play(point.effect,x)
+}
+function useExtra(id:string){
+  if(props.busy) return
+  const again=selected.value===id
+  cancel()
+  if(!again) selected.value=id
 }
 function escape(event:KeyboardEvent){
   if(event.key!=='Escape' || props.busy || document.querySelector('dialog[open]')) return
-  if(active.value) touch(active.value)
+  if(choice.value) cancel()
   else emit('leave')
 }
 onMounted(()=>window.addEventListener('keydown',escape))
@@ -43,31 +57,41 @@ function bounds({rect:[x,y,w,h]}:Spot){
 <template>
   <div class="object-room" :data-room="room.photo" role="group" aria-labelledby="object-question">
     <ScenePhoto class="surround" :photo="room.photo" aria-hidden="true"/>
-    <h1 id="object-question">{{room.question}}</h1>
+    <h1 id="object-question" :class="{long:room.question.length>18}">{{room.question}}</h1>
     <div class="plate" :style="crop">
       <ScenePhoto :photo="room.photo" @unavailable="emit('leave')"/>
       <ScenePhoto v-if="active?.effect==='lamp'" class="lit" photo="evening"/>
       <div class="plane" :class="{tile:photos[room.photo].x!==50}">
-        <SceneTouch v-if="active" :key="active.option.id" :spot="active"/>
+        <PianoPage v-if="room.marked || active?.effect==='page'" :drawing="active?.effect==='page'"/>
+        <SceneTouch v-if="active" :key="active.option.id+position" :spot="active" :position="position"/>
         <button v-for="(point,i) in room.points" :key="point.option.id" class="prop" type="button"
           :data-option="point.option.id" :aria-label="point.name"
           :aria-description="point.option.label+'。'+point.option.tradeoff"
           :aria-pressed="selected===point.option.id" :disabled="busy"
-          :style="{...bounds(point),'--i':i}" @click="touch(point)">
+          :style="{...bounds(point),'--i':i}" @click="touch(point,$event)">
           <span class="pin" aria-hidden="true">
-            <span :class="{edge:point.rect[0]>730,low:point.rect[1]<170}">{{point.name}}</span>
+            <span :class="{edge:point.rect[0]>730,west:point.rect[0]<100,low:point.rect[1]<170,book:point.effect==='page'}">{{point.name}}</span>
           </span>
         </button>
       </div>
     </div>
     <div class="reaction" aria-live="polite" aria-atomic="true">
-      <template v-if="active">
-        <p :key="active.option.id">{{active.line}}</p>
-        <button type="button" class="commit" :disabled="busy" @click="emit('answer',active.option.id)">
-          {{active.option.label}}<ArrowRight/>
+      <template v-if="choice">
+        <p :key="choice.id">{{active?.line ?? choice.tradeoff}}</p>
+        <button type="button" class="commit" :disabled="busy" @click="emit('answer',choice.id)">
+          {{choice.label}}<ArrowRight/>
         </button>
       </template>
-      <p v-else class="invitation">碰一碰发光的物件，想好了再决定。</p>
+      <template v-else>
+        <p class="invitation">碰一碰发光的物件，想好了再决定。</p>
+        <div v-if="room.extras.length" class="extra-choices">
+          <button v-for="o in room.extras" :key="o.id" :data-option="o.id" :aria-description="o.tradeoff"
+            :disabled="busy" @click="useExtra(o.id)">
+            <BookOpen v-if="o.id==='TOOLS'"/><Users v-else/>{{o.id==='TOOLS'?'借助资料':'找同伴一起试'}}
+          </button>
+        </div>
+      </template>
+      <button v-if="extra" class="undo-extra" :disabled="busy" @click="cancel">再想想</button>
     </div>
     <button class="sound" type="button" :aria-label="quiet?'打开场景音效':'关闭场景音效'" @click="toggle">
       <VolumeX v-if="quiet"/><Volume2 v-else/>
@@ -84,6 +108,7 @@ function bounds({rect:[x,y,w,h]}:Spot){
   color:#fffaf0;background:var(--mat);text-align:center;text-shadow:0 2px 7px #191106a6,0 0 25px #0c0905
 }
 .game .object-room h1{position:relative;font:400 clamp(23px,2.5vw,40px)/1.5 STSong,SimSun,serif;letter-spacing:.06em;z-index:1;max-width:92%;text-wrap:balance;pointer-events:none}
+.game .object-room h1.long{font-size:clamp(18px,2vw,32px);letter-spacing:.03em}
 .surround{inset:-40px;filter:blur(28px);opacity:.34;pointer-events:none}
 .plate{position:relative;flex:none;width:var(--width);aspect-ratio:1672/941;margin:calc(var(--width)*-.12) 0 calc(var(--width)*-.076)}
 .plate>.photo{mask-image:linear-gradient(transparent,#000 10%,#000 84%,transparent),linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
@@ -102,6 +127,11 @@ function bounds({rect:[x,y,w,h]}:Spot){
 .reaction{position:relative;z-index:1;width:min(94%,900px);min-height:103px;display:flex;align-items:center;justify-content:center;gap:7px;flex-direction:column}
 .reaction p{margin:0;text-wrap:balance;font:400 clamp(18px,1.65vw,26px)/1.55 STSong,SimSun,serif;letter-spacing:.04em}
 .reaction .invitation{font-size:17px;letter-spacing:.09em}
+.extra-choices{display:flex;align-items:center;gap:22px}
+.extra-choices button,.undo-extra{font-size:14px;min-height:44px;text-shadow:inherit}
+.extra-choices button{color:#ffe0ad}
+.extra-choices button:hover{color:white}
+.undo-extra{position:absolute;right:2%;bottom:8px}
 .commit{padding:6px 9px;min-height:44px;color:#ffe1b0;border-bottom:1px solid #ffe0aa80;font-size:16px;text-shadow:inherit;letter-spacing:.05em}
 .commit:hover{color:#fff9ec;border-color:currentColor}
 .commit svg{width:18px;flex:none}
@@ -140,24 +170,35 @@ function bounds({rect:[x,y,w,h]}:Spot){
 @media(max-width:700px){
  .pin span{font-size:12px;padding:4px 8px;bottom:21px;letter-spacing:.02em}
  .pin span.edge{right:-14px}
+ .pin span.west{left:-14px}
  .pin{width:8px;height:8px}
  .pin:before{inset:-6px}
  .commit{font-size:14px;gap:6px}
  .reaction p{font-size:17px}
  .sound{left:2.5vw}
+ .extra-choices button,.undo-extra{font-size:12px}
+ .reaction:has(.undo-extra){gap:0}
+ .undo-extra{position:static;min-height:32px}
 }
 @media(max-height:740px){
  .sound{bottom:max(6px,env(safe-area-inset-bottom))}
 }
+@media(min-aspect-ratio:6/5){
+ .pin span.low{bottom:auto;top:24px}
+ .pin span.book{top:-10px;right:24px}
+}
 @media(max-height:560px) and (min-aspect-ratio:6/5){
- .object-room{--width:min(100vw,(100dvh - 160px)*2.6);padding:43px 0 40px}
+ .object-room{--width:min(100vw,(100dvh - 165px)*2.6);padding:43px 0 44px}
  .game .object-room h1{font-size:18px}
+ .game .object-room h1.long{font-size:15px}
  .plate{margin-top:calc(var(--width)*-.116);margin-bottom:calc(var(--width)*-.065)}
  .pin span{bottom:18px;font-size:12px;padding:3px 8px}
- .pin span.low{bottom:auto;top:19px}
+ .pin span.low:not(.book){top:19px}
  .reaction{min-height:48px;flex-direction:row;gap:18px}
- .reaction p,.reaction .invitation,.commit{font-size:13px}
- .commit{flex:none;gap:7px;padding:3px;min-height:36px}
+ .reaction p,.reaction .invitation,.commit{font-size:13px;line-height:1.35}
+ .commit{gap:7px;padding:3px;min-height:36px}
+ .extra-choices button,.undo-extra{position:static;white-space:nowrap;font-size:12px}
+ .reaction:has(.undo-extra){gap:8px}
  .sound{bottom:1px}
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {Spot} from './sceneObjects'
-defineProps<{spot:Spot}>()
+import PlaceGesture from './PlaceGesture.vue'
+defineProps<{spot:Spot;position:number}>()
 </script>
 
 <template>
@@ -88,6 +89,7 @@ defineProps<{spot:Spot}>()
         <path fill="#ffeaab" opacity=".46" d="M-123 42 92 -108 111 295 -348 352Z"/>
         <ellipse fill="#fff7da" rx="123" ry="104" opacity=".5"/>
       </g>
+      <PlaceGesture v-else :effect="spot.effect" :position="position"/>
     </g>
     <g v-if="spot.effect==='flask'">
       <path fill="#c8b9a3" stroke="#6b6559" d="M90 146 91 118Q120 109 159 119L161 147Q120 155 90 146Z"/>

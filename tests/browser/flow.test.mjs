@@ -1032,8 +1032,12 @@ test('探索书桌可以撤回和切换，确认前不发请求，失败后保�
   assert.deepEqual((await read()).journey.answers,{2:'DO'})
   await click('更多玩法')
   await click('跳到下一次选择')
-  await p.locator('.scene-option[data-option="TRY"]').waitFor()
+  await p.locator('.object-room[data-room="reading"]').waitFor()
   const before=await read()
+  await click('动笔试试')
+  await p.locator('[data-effect=ink]').waitFor()
+  await click('直接看选项')
+  await p.locator('.scene-option[data-option="TRY"]').waitFor()
   await p.locator('[data-option="REST"]').hover()
   await p.locator('.scene-choice [data-photo="rest"]').waitFor()
   await p.mouse.move(0,0)
@@ -1049,7 +1053,16 @@ test('不同起点的物件可直接触碰，刷新不保留试选，确认只�
     ['我想多陪陪家人。','care',['chopsticks','calendar','steam'],'REST'],
     ['我想转行。','work',['file','route','leaf'],'DO'],
     ['我想做开源项目。','project',['keyboard','notes','steam'],'PLAN'],
-    ['我想学点新东西。','window',['ink','lamp','steam'],'REST']
+    ['我想学点新东西。','window',['ink','lamp','steam'],'REST'],
+    ['我想画画。','painting',['paint','swatch','sun'],'DO'],
+    ['我想去跑步。','running',['steps','flag','leaf'],'PLAN'],
+    ['我想学吉他。','guitar',['string','score','sun'],'DO'],
+    ['我想搬去海边。','coast',['sail','flag','leaf'],'PLAN'],
+    ['我想留在原来的地方。','neighborhood',['bell','steps','leaf'],'DO'],
+    ['我想回老家。','hometown',['steps','bell','water'],'REST'],
+    ['我想开一家咖啡馆。','cafe',['ink','calendar','steam'],'DO'],
+    ['我想写小说。','plan',['ink','score','clock'],'PLAN'],
+    ['我想休息。','rest',['steam','sun','shade'],'REST']
   ]){
     const {p,origin,click,read,widthOK}=await open(t,375,true,true)
     await p.emulateMedia({reducedMotion:'reduce'})
@@ -1112,14 +1125,19 @@ test('小屏上可以直接触碰场景里的五种行动，无需先滚动或�
   const partner=p.locator('[data-option="PAIR"]')
   await partner.waitFor()
   await widthOK()
-  const count=await p.locator('.scene-option').count()
+  const count=await p.locator('.object-room [data-option]').count()
   assert.equal(count,5)
-  assert.ok(await p.locator('.scene-option').evaluateAll(els=>els.every(el=>{
+  assert.ok(await p.locator('.object-room [data-option]').evaluateAll(els=>els.every(el=>{
     const r=el.getBoundingClientRect()
     return r.top>=0 && r.bottom<=innerHeight && r.height>=44
   })))
   const month=(await read()).journey.through+1
+  await p.locator('[data-option="TOOLS"]').tap()
+  await p.locator('.reaction').getByText(/额外预算/).waitFor()
+  await click('再想想')
   await partner.tap()
+  assert.equal((await read()).journey.through,month-1)
+  await p.locator('.commit').tap()
   await p.locator('.scene-moment [data-photo="cafe"]').waitFor()
   assert.equal((await read()).journey.answers[month],'PAIR')
 })

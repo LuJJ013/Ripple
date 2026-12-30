@@ -19,7 +19,7 @@ export function useTouchSound(){
     quiet.value=!quiet.value
     if(quiet.value) close()
   }
-  function play(effect:Effect){
+  function play(effect:Effect,position=.5){
     stop()
     if(quiet.value) return
     try{
@@ -58,23 +58,40 @@ export function useTouchSound(){
         ping.stop(at+start+length)
       }
       switch(effect){
-        case 'ink':case 'notes':case 'pencil':
+        case 'key':case 'string':{
+          // A single pressed key or plucked string, determined by the point of contact.
+          const hz=effect==='key'?440*2**((Math.floor(position*25)-14)/12)
+            :[82.41,110,146.83,196,246.94,329.63][Math.min(5,Math.floor(position*6))]
+          tap(0,hz,1.28)
+          tap(.001,hz*2,.53)
+          tap(.002,hz*3.002,.21)
+          friction(0,.035,2500,.24)
+          break
+        }
+        case 'steps':
+          for(const t of [0,.19,.38,.57]) friction(t,.18,470,.7)
+          break
+        case 'bell':
+          tap(0,1471,.7)
+          tap(.005,2861,.62)
+          break
+        case 'ink':case 'score':case 'paint':case 'swatch':case 'notes':case 'pencil':
           friction(0,.25,3800,.43)
           friction(.18,.25,4550,.45)
           friction(.44,.16,3200,.42)
           break
-        case 'steam':
+        case 'water':case 'steam':
           tap(0,1415,.3)
           tap(.004,2163,.24)
           friction(.02,.23,480,.27)
           break
-        case 'keyboard':case 'flask':case 'lamp':case 'chopsticks':
+        case 'keyboard':case 'flask':case 'clock':case 'shade':case 'silence':case 'lamp':case 'chopsticks':
           for(const t of effect==='keyboard'?[0,.16,.32]:[0,.087]){
             friction(t,.065,1700,.7)
             tap(t,effect==='chopsticks'?840:480,.055)
           }
           break
-        case 'sun':case 'leaf':
+        case 'sun':case 'leaf':case 'sail':
           friction(0,.89,985,.18)
           friction(.18,.87,1430,.14)
           break
