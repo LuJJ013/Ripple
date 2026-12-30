@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,defineAsyncComponent,ref,watch} from 'vue'
-import {ArrowLeft,ChevronDown,Ellipsis,History,Pause,Play,RotateCcw,X} from '@lucide/vue'
+import {ArrowLeft,ArrowRight,ChevronDown,Ellipsis,History,Pause,Play,RotateCcw,X} from '@lucide/vue'
 import type {Origin} from './archive'
 import {chosen,type Path,type Result} from './path'
 import {photoFor} from './scenery'
@@ -12,11 +12,12 @@ import ScenePhoto from './ScenePhoto.vue'
 import MonthScene from './MonthScene.vue'
 import './scene-playback.css'
 
+const StoryAlbum=defineAsyncComponent(()=>import('./StoryAlbum.vue'))
 const ObjectScene=defineAsyncComponent(()=>import('./ObjectScene.vue'))
 const PianoEvening=defineAsyncComponent(()=>import('./PianoEvening.vue'))
 const props=defineProps<{data:Result;path:Path;origin:Origin;busy:boolean;playing:boolean;preview?:boolean;error?:string}>()
 const emit=defineEmits<{answer:[id:string];step:[through:number];play:[];pause:[];fork:[month:number];
-  settings:[];timeline:[];leave:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
+  settings:[];timeline:[];leave:[];restart:[];toEnd:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
 const last=computed(()=>props.data.events.at(-1)!)
 const pending=computed(()=>props.data.pending)
 const demoFirst=computed(()=>props.preview && pending.value?.month===2)
@@ -28,13 +29,14 @@ const room=computed(()=>objectsFor(props.path,last.value,props.origin,pending.va
 const showList=ref(false)
 const inRoom=computed(()=>piano.value && !showList.value)
 const more=ref(false)
+const skip=ref<HTMLDialogElement>()
 const other=ref<HTMLDialogElement>()
 const info=ref(false)
 const headline=computed(()=>{
   const e=last.value
   if(e.month===2 && memory.value) return '那两小节'
   if(['DIRECTION','DO','PLAN'].includes(e.action)) return chosen(e)
-  if(done.value && props.preview) return '一年之后'
+  if(done.value) return props.path.years===1?'一年之后':props.path.years+' 年之后'
   return e.title
 })
 const passage=computed(()=>{
@@ -102,8 +104,10 @@ watch(()=>[last.value.month,pending.value?.month],()=>{
           <FreeAction :decision="pending" :events="data.events" :busy="busy" @answer="answer"/>
         </dialog>
       </template>
-      <div v-else class="scene-moment" :data-scene-month="last.month">
+      <div v-else class="scene-moment" :class="{ending:done}" :data-scene-month="last.month">
         <ScenePhoto :photo="photoFor(path,last,origin)"/>
+        <StoryAlbum v-if="done" :path="path" :events="data.events" :origin="origin" :busy="busy" :preview="preview"
+          @fork="emit('fork',$event)" @restart="emit('restart')"/>
         <div :key="last.month" class="scene-words" aria-live="polite" aria-atomic="true">
           <div class="scene-stamp">{{last.date.replace('-',' 年 ').replace(/ 0(\d)$/,' $1')}} 月
             <template v-if="last.automatic"> · 人物代选</template>
@@ -126,8 +130,14 @@ watch(()=>[last.value.month,pending.value?.month],()=>{
           <button :disabled="busy" @click="emit('step',last.month+1)">推进一个月</button>
           <button :disabled="busy" @click="emit('step',data.horizon)">{{path.automatic?'自动推演到终点':'跳到下一次选择'}}</button>
           <button :disabled="busy" @click="emit('step',yearEnd)">推进至第 {{yearEnd/12}} 年末</button>
+          <button v-if="!path.automatic" :disabled="busy" aria-haspopup="dialog" @click="skip?.showModal()">快进到结局</button>
           <button :disabled="busy" @click="emit('navigate','letters')">问问未来</button>
         </div>
+        <dialog ref="skip" class="scene-menu" aria-label="快进到结局">
+          <div class="spread"><b>快进到第 {{path.years}} 年末？</b><button aria-label="取消快进" @click="skip?.close()"><X/></button></div>
+          <p>已经走过的月份会保留。剩下的决定交给人物，之后仍能回到某个月改选。</p>
+          <button class="primary" :disabled="busy" @click="skip?.close();emit('toEnd')">让人物走完这一程 <ArrowRight/></button>
+        </dialog>
       </div>
     </template>
     <p v-if="error" class="scene-error" role="alert">{{error}}</p>

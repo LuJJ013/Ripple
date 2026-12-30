@@ -160,16 +160,17 @@ export function usePlay(read:()=>Save, update:(s:Save)=>void,preview=false) {
       through:0,years:years.value,automatic:automatic.value,scenario:scenario.value,conditions:{...conditions.value},
       answers:{},changes:{},hours:{},awaiting:false}
   }
-  function advance(target:number,answer?:string,hours?:number,autoOnce=false){
+  function advance(target:number,answer?:string,hours?:number,autoOnce=false,span=years.value){
     return act(async signal=>{
       const before=read()
       const p=path.value ?? fresh()
-      const entry={...p,answers:{...p.answers},hours:{...p.hours},automatic:automatic.value,years:years.value}
+      const entry={...p,answers:{...p.answers},hours:{...p.hours},automatic:automatic.value,years:span}
       if(answer && data.value?.pending) entry.answers[data.value.pending.month]=answer
       if(hours!==undefined) entry.hours[p.through+1]=hours
       const result=await replay(before.origin,entry,target,!entry.automatic && !autoOnce,signal)
       if(signal.aborted) return
       persist(before,{...before,journey:result.path})
+      years.value=result.path.years
       data.value=result.data
       if(result.path.through===result.data.horizon || result.data.pending) playing.value=false
     })

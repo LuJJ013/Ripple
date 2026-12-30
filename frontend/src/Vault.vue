@@ -4,7 +4,7 @@ import {Download,FolderOpen} from '@lucide/vue'
 import type {Save} from './archive'
 import {message,type Moment} from './path'
 import {download} from './reflection'
-import {journal,maxBytes,replaceCurrent,snapshots,title,verify,type Snapshot} from './vault'
+import {journal,maxBytes,replaceCurrent,snapshots,startNewStory,title,verify,type Snapshot} from './vault'
 
 const props=defineProps<{save?:Save;events?:Moment[];disabled?:boolean;compact?:boolean}>()
 const emit=defineEmits<{pause:[]}>()
@@ -20,8 +20,8 @@ function toggle(e:Event){
   if((e.currentTarget as HTMLDetailsElement).open){emit('pause');refresh()}
 }
 function startNew(){
-  if(!props.save || !confirm('把当前起点和所有时间线保留在这台浏览器，再开始一个新起点？')) return
-  try{replaceCurrent(props.save);location.reload()}
+  if(!props.save) return
+  try{startNewStory(props.save)}
   catch(e){error.value=message(e)}
 }
 async function load(source:File|Snapshot){

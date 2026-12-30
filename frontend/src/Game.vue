@@ -16,6 +16,7 @@ import Letters from './Letters.vue'
 import StoryBackdrop from './StoryBackdrop.vue'
 import {settingPhotos} from './scenery'
 import Vault from './Vault.vue'
+import {startNewStory} from './vault'
 import {activate,fork,paths,type Alternative} from './branches'
 import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
@@ -70,6 +71,18 @@ function adjustHours(){
 function decide(id:string){
   if(demoFirst.value) return advance(12,id,undefined,true)
   return advance(through.value+1,id)
+}
+function restart(){
+  if(props.preview || locked.value || !done.value) return
+  try{startNewStory(props.save)}catch(e){error.value=message(e)}
+}
+function anotherYear(){
+  if(!props.preview && done.value && years.value<maxYears && !locked.value)
+    advance(through.value+1,undefined,undefined,false,years.value+1)
+}
+function toEnd(){
+  if(!locked.value && !done.value && data.value && !data.value.pending)
+    advance(horizon.value,undefined,undefined,true)
 }
 const full=computed(()=>paths(props.save).length>=maxPaths)
 const choiceMonth=ref<number>()
@@ -303,10 +316,11 @@ function drop(p:Path){
     </div>
     <component :is="inStory?ScenePlayback:Playback" v-if="data && path" :origin="origin"
         v-bind="inStory?{preview,error}:{}"
-        v-on="inStory?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
+        v-on="inStory?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go,restart,toEnd}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
-        <button class="primary" :disabled="busy" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
+        <button v-if="data.events.some(e=>e.decision)" class="primary" :disabled="busy" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
+        <button v-if="!preview && years<maxYears" class="link" :disabled="busy" @click="anotherYear">再走一年 <ArrowRight/></button>
         <button v-if="!preview" class="link" @click="go('letters')">读一封来自未来的信</button>
       </template>
       <template #extra>

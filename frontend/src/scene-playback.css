@@ -30,6 +30,10 @@
 .scene-moment>.photo{z-index:-2}
 .scene-moment:before{content:"";position:absolute;inset:0;background:linear-gradient(#0e0b078f,transparent 25%),linear-gradient(transparent 34%,#17110a80 58%,#15120df2),linear-gradient(55deg,#14110d66,transparent 55%);z-index:-1}
 .scene-words{width:min(750px,96%);text-wrap:pretty}
+@media(min-width:961px) and (min-height:541px){
+ .ending .scene-words,.ending .scene-end{max-width:67%}
+}
+.scene-moment.ending{padding-top:max(84px,14dvh)}
 .scene-stamp{color:#ffe2b0;letter-spacing:.13em;font-size:14px}
 .game .scene-words h1{font:400 clamp(30px,3.3vw,52px)/1.4 Georgia,STSong,SimSun,serif;margin:10px 0 15px}
 .scene-words p{font:400 clamp(19px,1.55vw,24px)/1.85 Georgia,STSong,SimSun,serif;margin:4px 0;letter-spacing:.04em}

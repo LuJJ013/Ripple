@@ -44,6 +44,12 @@ export function replaceCurrent(before:Save|undefined,next?:Save) {
   writeSave(before,next)
 }
 
+export function startNewStory(current:Save){
+  if(!confirm('把当前起点和所有时间线保留在这台浏览器，再开始一个新起点？')) return
+  replaceCurrent(current)
+  location.reload()
+}
+
 export async function verify(raw:string) {
   let saved:Save
   try{
