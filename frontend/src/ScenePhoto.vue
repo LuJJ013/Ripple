@@ -4,6 +4,7 @@ import {photos,type Photo} from './scenery'
 import PianoPage from './PianoPage.vue'
 
 const props=defineProps<{photo:Photo}>()
+const emit=defineEmits<{unavailable:[]}>()
 const still=computed(()=>photos[props.photo])
 const missing=ref(false)
 watch(()=>still.value.src,()=>missing.value=false)
@@ -14,7 +15,7 @@ watch(()=>still.value.src,()=>missing.value=false)
     <Transition name="dissolve">
       <img v-if="!missing" :key="photo" :src="still.src" :alt="still.alt" draggable="false"
         :class="{atlas:still.x!==50}"
-        :style="{'--x':still.x+'%','--y':still.y+'%'}" @error="missing=true"/>
+        :style="{'--x':still.x+'%','--y':still.y+'%'}" @error="missing=true;emit('unavailable')"/>
     </Transition>
     <span v-if="photo==='marked' && !missing" class="piano-frame"><PianoPage/></span>
   </span>

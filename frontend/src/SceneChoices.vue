@@ -26,21 +26,7 @@ const prompt=computed(()=>{
   return routes.value ? props.decision.prompt : prompts[scene.value] ?? props.decision.prompt
 })
 
-// Anchors on the full photograph, in percent. The CSS uses the same cover crop as ScenePhoto.
-type Spots=Record<'DO'|'PLAN'|'REST',[number,number]>
-const anchors:Partial<Record<Photo,Spots>>={
-  study:{DO:[55,72],PLAN:[80,57],REST:[16,48]},
-  project:{DO:[62,53],PLAN:[40,77],REST:[89,62]},
-  work:{DO:[39,81],PLAN:[73,49],REST:[17,55]},
-  move:{DO:[69,53],PLAN:[35,54],REST:[54,78]},
-  care:{DO:[49,68],PLAN:[79,46],REST:[20,53]}
-}
-const spots=computed(()=>props.decision.month===2 && !routes.value ? anchors[scene.value]:undefined)
-const background=computed(()=>!spots.value && hovered.value ? picture(hovered.value) : scene.value)
-function placement(id:string,i:number){
-  const spot=spots.value?.[id as keyof Spots]
-  return {'--i':i,'--dx':spot?(spot[0]-50)/100:0,'--dy':spot?(spot[1]-50)/100:0}
-}
+const background=computed(()=>hovered.value ? picture(hovered.value) : scene.value)
 function extra(id:string){
   const c=props.path.life
   if(!c || c.income==null || c.expenses==null || c.savings==null || !(c.extraA||c.extraB) || !['A','B'].includes(id)) return ''
@@ -50,7 +36,7 @@ function extra(id:string){
 </script>
 
 <template>
-  <div class="scene-choice" :class="{divided,anchored:spots,shared:routes && !divided}" role="group" aria-labelledby="choice-question">
+  <div class="scene-choice" :class="{divided,shared:routes && !divided}" role="group" aria-labelledby="choice-question">
     <ScenePhoto v-if="!divided" :photo="background"/>
     <div class="question-line">
       <h1 id="choice-question">{{prompt}}</h1>
@@ -58,7 +44,7 @@ function extra(id:string){
     </div>
     <div class="scene-actions">
       <div v-for="(o,i) in options" :key="o.id" class="action-place" :class="{lit:hovered===o.id}"
-        :style="placement(o.id,i)">
+        :style="{'--i':i}">
         <ScenePhoto v-if="divided" :photo="o.photo"/>
         <button class="scene-option" :data-option="o.id" :disabled="busy" :aria-label="o.label"
           :aria-description="o.tradeoff+extra(o.id)" @click="emit('answer',o.id)"
@@ -104,15 +90,6 @@ function extra(id:string){
 .shared .spark-point{grid-row:span 2}
 .shared .consequence{font-size:13px;text-align:left}
 .divided .lit .scene-option{color:#ffe7b9}
-@media(min-width:1020px) and (min-height:600px) and (min-aspect-ratio:3/2) and (max-aspect-ratio:2/1){
- .anchored .scene-actions{position:absolute;inset:0;width:100%;padding:0;container-type:size}
- .anchored .action-place{position:absolute;left:clamp(14%,50% + var(--dx) * max(102cqw,181.24cqh),86%);top:calc(50% + var(--dy) * max(57.41cqw,102cqh));translate:-50% -100%;max-width:26%;width:max-content;margin-top:-42px}
- .anchored .scene-option{padding:11px 20px;text-align:center}
- .anchored .spark-point{position:absolute;left:50%;bottom:-42px;translate:-50% 50%;box-shadow:0 0 9px 3px #ffdb9782,0 0 3px #15100c}
- .anchored .spark-point:after{content:"";position:absolute;inset:auto 50% 15px;width:1px;height:31px;background:#fff8e7c9;box-shadow:0 0 3px #292211aa}
- .anchored .spark-point:before{inset:-8px;border-color:#fff6e4e6;box-shadow:0 0 5px #25181166}
- .anchored .hint-line{margin-top:auto}
-}
 @media(max-width:760px) and (orientation:portrait){
  .scene-choice{--pad:clamp(76px,11dvh,106px);--ground:77px}
  .game .question-line h1{font-size:clamp(21px,5.8vw,29px);letter-spacing:.03em}

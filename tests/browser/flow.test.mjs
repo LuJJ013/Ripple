@@ -971,33 +971,64 @@ test('同类方向的场景跟随确认的投入节奏，人物代选也采用�
   await p.locator('.scene-moment [data-photo="'+(first?'piano':'keys')+'"] img').evaluate(el=>el.decode())
 })
 
-test('选择直接落在场景上，键盘聚焦不写档，点击铅笔推进当月，失败也能重试',async t=>{
+test('探索书桌可以撤回和切换，确认前不发请求，失败后保留笔迹和决定',async t=>{
   const {p,origin,read,click,widthOK}=await open(t,1366,true)
   await origin('我想准备考研。')
   await click('全部跳过')
   await click('走到第一次选择')
-  await p.locator('.scene-choice.anchored [data-photo="study"]').waitFor()
-  assert.equal(await p.locator('.scene-option').count(),3)
+  await p.locator('.object-room .plate [data-photo="study"]').waitFor()
+  assert.equal(await p.locator('.prop').count(),3)
   assert.equal(await p.locator('[role="log"],.chat-messenger,.train-view,textarea:visible').count(),0)
   const initial=await read()
+  const plays=[]
+  p.on('request',r=>{if(r.url().endsWith('/api/simulation/v4/play')) plays.push(r.postDataJSON())})
   const doIt=p.locator('[data-option="DO"]')
   await doIt.focus()
-  await p.locator('.hint-line').getByText(/亲手试试/).waitFor()
+  assert.match(await doIt.getAttribute('aria-description'),/亲手试试/)
+  assert.equal(await p.locator('.commit').count(),0)
+  await doIt.press('Enter')
+  await p.locator('[data-effect="pencil"]').waitFor()
+  await click('夹张书签')
+  await p.locator('[data-effect="bookmark"]').waitFor()
+  assert.equal(await p.locator('[data-effect="pencil"]').count(),0)
+  await click('夹张书签')
+  await p.locator('.invitation').waitFor()
+  await click('打开保温杯')
+  await p.locator('[data-effect="flask"]').waitFor()
+  await click('其他做法')
+  await p.keyboard.press('Escape')
+  await p.locator('[data-effect="flask"]').waitFor()
+  await p.keyboard.press('Escape')
+  await p.locator('.invitation').waitFor()
+  await click('关闭场景音效')
+  await click('打开场景音效')
+  await click('直接看选项')
+  await p.locator('.scene-option').first().waitFor()
+  await click('回到物件')
+  await doIt.waitFor()
+  assert.equal(plays.length,0)
   assert.deepEqual(await read(),initial)
   for(const [width,height] of [[320,568],[375,812],[812,375],[1024,680],[1366,810]]){
     await p.setViewportSize({width,height})
     await widthOK()
-    assert.ok(await p.locator('.scene-option').evaluateAll(els=>els.every(el=>{
+    assert.ok(await p.locator('.prop,.prop .pin span,.sound,.alternate-actions button').evaluateAll(els=>els.every(el=>{
       const r=el.getBoundingClientRect()
-      return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      // A book can run off the edge of the photo. Its label and a usable touch area must remain.
+      const visibleWidth=Math.min(innerWidth,r.right)-Math.max(0,r.left)
+      return r.top>=0 && r.bottom<=innerHeight && visibleWidth>=(el.matches('.prop')?44:r.width) &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
     })))
   }
   await p.route('**/api/simulation/v4/play',r=>r.fulfill({status:503}),{times:1})
   await doIt.press('Enter')
+  assert.equal(plays.length,0)
+  await p.locator('.commit').press('Enter')
   await p.getByRole('alert').waitFor()
   assert.deepEqual(await read(),initial)
-  await doIt.locator('.spark-point').click()
+  await p.locator('[data-effect="pencil"]').waitFor()
+  await p.locator('.commit').click()
   await p.locator('.scene-moment[data-scene-month="2"]').waitFor()
+  assert.equal(plays.length,2)
   assert.deepEqual((await read()).journey.answers,{2:'DO'})
   await click('更多玩法')
   await click('跳到下一次选择')
@@ -1012,6 +1043,57 @@ test('选择直接落在场景上，键盘聚焦不写档，点击铅笔推进�
   await p.locator('.scene-moment [data-photo="plan"]').waitFor()
 })
 
+test('不同起点的物件可直接触碰，刷新不保留试选，确认只提交对应行动',async t=>{
+  for(const [wish,photo,effects,id] of [
+    ['我想换个城市生活。','move',['tag','checklist','sun'],'PLAN'],
+    ['我想多陪陪家人。','care',['chopsticks','calendar','steam'],'REST'],
+    ['我想转行。','work',['file','route','leaf'],'DO'],
+    ['我想做开源项目。','project',['keyboard','notes','steam'],'PLAN'],
+    ['我想学点新东西。','window',['ink','lamp','steam'],'REST']
+  ]){
+    const {p,origin,click,read,widthOK}=await open(t,375,true,true)
+    await p.emulateMedia({reducedMotion:'reduce'})
+    await origin(wish)
+    await click('全部跳过')
+    await click('走到第一次选择')
+    const room=p.locator('.object-room[data-room="'+photo+'"]')
+    await room.waitFor()
+    const initial=await read()
+    for(const [index,effect] of effects.entries()){
+      await p.setViewportSize({width:[320,375,812][index],height:[568,812,375][index]})
+      await widthOK()
+      const prop=room.locator('.prop').nth(index)
+      const box=await prop.boundingBox()
+      await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+      await room.locator('[data-effect="'+effect+'"]').waitFor()
+      assert.equal(await prop.getAttribute('aria-pressed'),'true')
+      assert.equal(await room.locator('.prop[aria-pressed=true]').count(),1)
+      if(effect==='lamp') await room.locator('[data-photo=evening] img').evaluate(el=>el.decode())
+      assert.deepEqual(await read(),initial)
+    }
+    await p.reload()
+    await room.locator('.invitation').waitFor()
+    assert.equal(await room.locator('.commit').count(),0)
+    assert.deepEqual((await read()).journey,initial.journey)
+    await room.locator('[data-option="'+id+'"] .pin span').tap()
+    await room.locator('.commit').tap()
+    await p.locator('[data-scene-month="2"]').waitFor()
+    assert.deepEqual((await read()).journey.answers,{2:id})
+    await p.close()
+  }
+})
+
+test('场景图片不可用时，文字选项仍能继续推演',async t=>{
+  const {p,origin,read,click}=await open(t,375,true)
+  await p.route('**/scenes/craft.png',r=>r.abort())
+  await origin('我想准备考研。')
+  await click('全部跳过')
+  await click('走到第一次选择')
+  await p.locator('.scene-option[data-option="PLAN"]').click()
+  await p.locator('.scene-moment[data-scene-month="2"]').waitFor()
+  assert.deepEqual((await read()).journey.answers,{2:'PLAN'})
+})
+
 test('小屏上可以直接触碰场景里的五种行动，无需先滚动或展开输入框',async t=>{
   const {p,origin,click,read,widthOK}=await open(t,320,true,true)
   await p.setViewportSize({width:320,height:568})
@@ -1024,6 +1106,7 @@ test('小屏上可以直接触碰场景里的五种行动，无需先滚动或�
   await p.getByLabel(/允许遇见新的虚构同伴/).check()
   await click('推进至第 1 年末')
   await p.locator('[data-option="DO"]').tap()
+  await p.locator('.commit').tap()
   await click('更多玩法')
   await click('跳到下一次选择')
   const partner=p.locator('[data-option="PAIR"]')

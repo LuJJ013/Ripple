@@ -4,6 +4,7 @@ import {ArrowLeft,ChevronDown,Ellipsis,History,Pause,Play,RotateCcw,X} from '@lu
 import type {Origin} from './archive'
 import {chosen,type Path,type Result} from './path'
 import {photoFor} from './scenery'
+import {objectsFor} from './sceneObjects'
 import {canEnterPiano,pianoMemory} from './pianoStory'
 import FreeAction from './FreeAction.vue'
 import SceneChoices from './SceneChoices.vue'
@@ -11,6 +12,7 @@ import ScenePhoto from './ScenePhoto.vue'
 import MonthScene from './MonthScene.vue'
 import './scene-playback.css'
 
+const ObjectScene=defineAsyncComponent(()=>import('./ObjectScene.vue'))
 const PianoEvening=defineAsyncComponent(()=>import('./PianoEvening.vue'))
 const props=defineProps<{data:Result;path:Path;origin:Origin;busy:boolean;playing:boolean;preview?:boolean;error?:string}>()
 const emit=defineEmits<{answer:[id:string];step:[through:number];play:[];pause:[];fork:[month:number];
@@ -22,6 +24,7 @@ const done=computed(()=>last.value.month===props.data.horizon)
 const yearEnd=computed(()=>(Math.floor(last.value.month/12)+1)*12)
 const memory=computed(()=>pianoMemory(props.path,props.origin,props.data.events))
 const piano=computed(()=>canEnterPiano(props.path,props.origin,pending.value))
+const room=computed(()=>objectsFor(props.path,last.value,props.origin,pending.value))
 const showList=ref(false)
 const inRoom=computed(()=>piano.value && !showList.value)
 const more=ref(false)
@@ -84,9 +87,12 @@ watch(()=>[last.value.month,pending.value?.month],()=>{
         <small>当时想做的事 · {{last.after.target}}</small>
       </div>
       <template v-if="pending">
-        <SceneChoices :key="pending.month" :path="path" :origin="origin" :previous="last" :decision="pending"
+        <ObjectScene v-if="room && !showList" :key="pending.month" :room="room" :busy="busy"
+          @answer="answer" @leave="showList=true"/>
+        <SceneChoices v-else :key="pending.month" :path="path" :origin="origin" :previous="last" :decision="pending"
           :busy="busy" :preview="preview" @answer="answer"/>
         <div class="alternate-actions" v-if="!demoFirst">
+          <button v-if="room" :disabled="busy" @click="showList=!showList">{{showList?'回到物件':'直接看选项'}}</button>
           <button v-if="piano" :disabled="busy" @click="showList=false"><ArrowLeft/>走到琴边</button>
           <button :disabled="busy" aria-haspopup="dialog" @click="other?.showModal()">其他做法 <ChevronDown/></button>
         </div>
