@@ -2,7 +2,7 @@
 import {computed,defineAsyncComponent,ref,watch} from 'vue'
 import {ArrowLeft,ArrowRight,ChevronDown,Ellipsis,History,Pause,Play,RotateCcw,X} from '@lucide/vue'
 import type {Origin} from './archive'
-import {chosen,type Path,type Result} from './path'
+import {chosen,freeHours,type Path,type Result} from './path'
 import {photoFor} from './scenery'
 import {objectsFor} from './sceneObjects'
 import {canEnterPiano,pianoMemory} from './pianoStory'
@@ -17,11 +17,12 @@ const ObjectScene=defineAsyncComponent(()=>import('./ObjectScene.vue'))
 const PianoEvening=defineAsyncComponent(()=>import('./PianoEvening.vue'))
 const props=defineProps<{data:Result;path:Path;origin:Origin;busy:boolean;playing:boolean;preview?:boolean;error?:string}>()
 const emit=defineEmits<{answer:[id:string];step:[through:number];play:[];pause:[];fork:[month:number];
-  settings:[];timeline:[];leave:[];samples:[];restart:[];toEnd:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
+  settings:[];editHours:[];timeline:[];leave:[];samples:[];restart:[];toEnd:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
 const last=computed(()=>props.data.events.at(-1)!)
 const pending=computed(()=>props.data.pending)
 const demoFirst=computed(()=>props.preview && pending.value?.month===2)
 const done=computed(()=>last.value.month===props.data.horizon)
+const packed=computed(()=>freeHours(last.value.after.weeklyHours,props.path.life)<=0)
 const yearEnd=computed(()=>(Math.floor(last.value.month/12)+1)*12)
 const memory=computed(()=>pianoMemory(props.path,props.origin,props.data.events))
 const piano=computed(()=>canEnterPiano(props.path,props.origin,pending.value))
@@ -119,19 +120,22 @@ watch(()=>[last.value.month,pending.value?.month],()=>{
           <h1>{{headline}}</h1>
           <p v-if="memory?.month===last.month">{{memory.echo}}</p>
           <p>{{passage}}</p>
+          <p v-if="packed && !done && last.month===1">这周的时间都留给了日常。腾出一点空闲后，计划才能开始。</p>
         </div>
         <div v-if="done" class="scene-controls scene-end"><slot name="finish"/></div>
         <div v-else class="scene-controls">
           <button class="scene-continue" :disabled="busy && !playing" @click="emit('play')">
             <Pause v-if="playing"/><Play v-else/>{{playing?'暂停':'继续推演'}}
           </button>
+          <button v-if="packed && !playing && !preview && freeHours(40,path.life)>0" :disabled="busy"
+            @click="emit('editHours')">调整可用时间</button>
           <button v-if="last.decision && !playing" :disabled="busy" :aria-label="'回到第 '+last.month+' 个月改选'"
             @click="emit('fork',last.month)"><RotateCcw/>换个选择</button>
           <button v-if="!playing" :aria-expanded="more" @click="more=!more">{{more?'收起':'更多玩法'}}<ChevronDown/></button>
         </div>
         <div v-if="more && !playing && !done" class="scene-shortcuts">
           <button :disabled="busy" @click="emit('step',last.month+1)">推进一个月</button>
-          <button :disabled="busy" @click="emit('step',data.horizon)">{{path.automatic?'自动推演到终点':'跳到下一次选择'}}</button>
+          <button v-if="path.automatic || !packed || path.directions" :disabled="busy" @click="emit('step',data.horizon)">{{path.automatic?'自动推演到终点':'跳到下一次选择'}}</button>
           <button :disabled="busy" @click="emit('step',yearEnd)">推进至第 {{yearEnd/12}} 年末</button>
           <button v-if="!path.automatic" :disabled="busy" aria-haspopup="dialog" @click="skip?.showModal()">快进到结局</button>
           <button :disabled="busy" @click="emit('navigate','letters')">问问未来</button>

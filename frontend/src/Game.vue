@@ -18,7 +18,7 @@ import {settingPhotos} from './scenery'
 import Vault from './Vault.vue'
 import {startNewStory} from './vault'
 import {activate,fork,paths,type Alternative} from './branches'
-import {message,maxPaths,replay,restorePath,type Path} from './path'
+import {freeHours,message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
 
 const props=defineProps<{save:Save;preview?:boolean}>()
@@ -33,7 +33,9 @@ const drafting=ref(false)
 const customizing=ref(false)
 const ready=computed(()=>!path.value && !!scenes.value)
 const locked=computed(()=>busy.value || playing.value || drafting.value)
+const packed=computed(()=>freeHours(conditions.value.weeklyHours,life.value)<=0)
 const hours=ref(4)
+const schedule=ref<HTMLDetailsElement>()
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
 const view=ref<'play'|'fork'|'parallel'|'letters'>('play')
 const displayKey='whatif:playback-view'
@@ -64,6 +66,16 @@ function preferences(){
 }
 const demoFirst=computed(()=>!!props.preview && through.value===1 && !!data.value?.pending)
 const backToPlay=computed(()=>view.value==='fork' || (props.preview && view.value==='parallel'))
+function begin(){
+  if(packed.value) return advance(1)
+  return automatic.value?play():advance(horizon.value)
+}
+function editHours(){
+  if(busy.value || !schedule.value) return
+  preferences()
+  schedule.value.open=true
+  schedule.value.querySelector('select')?.focus()
+}
 function adjustHours(){
   if(inStory.value) panel.value?.close()
   advance(through.value+1,undefined,hours.value)
@@ -232,11 +244,12 @@ function drop(p:Path){
         <p v-if="directions">在「{{directions.a.name}}」和「{{directions.b.name}}」之间，你会怎么选？</p>
         <p v-else>先从「{{scenes?.options.find(o=>o.id===scenario)?.name}}」开始。</p>
         <p>假设每周有 {{conditions.weeklyHours}} 小时，往后看 {{years}} 年。</p>
-        <p>{{automatic?'这次由人物自动做决定。':'遇到选择就会停下来。挑一个想试的，随时可以回头改选。'}}</p>
+        <p v-if="packed" role="status">每周时间已经排满，计划暂时没法开始。可以调整设置，也可以先看看这个月。</p>
+        <p v-else>{{automatic?'这次由人物自动做决定。':'遇到选择就会停下来。挑一个想试的，随时可以回头改选。'}}</p>
       </template>
       <div class="actions">
-        <button v-if="!customizing" class="primary" :disabled="locked" @click="automatic?play():advance(horizon)">
-          {{automatic?'开始自动推演':'走到第一次选择'}}<ArrowRight/>
+        <button v-if="!customizing" class="primary" :disabled="locked" @click="begin">
+          {{packed?'先看看这个月':automatic?'开始自动推演':'走到第一次选择'}}<ArrowRight/>
         </button>
         <button class="link" :disabled="locked" :aria-expanded="customizing" aria-controls="setup-options" @click="customizing=!customizing">
           {{customizing?'收起设置':'调整推演设置'}}<ChevronDown/>
@@ -316,7 +329,7 @@ function drop(p:Path){
     </div>
     <component :is="inStory?ScenePlayback:Playback" v-if="data && path" :origin="origin"
         v-bind="inStory?{preview,error}:{}"
-        v-on="inStory?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),samples:()=>emit('samples'),navigate:go,restart,toEnd}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
+        v-on="inStory?{settings:preferences,editHours,timeline:()=>changeView(false),leave:()=>emit('leave'),samples:()=>emit('samples'),navigate:go,restart,toEnd}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
         <button v-if="data.events.some(e=>e.decision)" class="primary" :disabled="busy" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
@@ -325,14 +338,15 @@ function drop(p:Path){
         <button v-if="!preview" class="link" @click="go('letters')">读一封来自未来的信</button>
       </template>
       <template #extra>
-        <details class="intervene" v-if="!done && !data.pending" @toggle="($event.target as HTMLDetailsElement).open && pause()">
+        <details ref="schedule" class="intervene" v-if="!done && !data.pending" @toggle="($event.target as HTMLDetailsElement).open && pause()">
           <summary>下个月起，时间安排变了</summary>
           <label>调整每周时间
             <select v-model.number="hours" :disabled="locked">
               <option v-for="h in 40" :key="h" :value="h">{{h}} 小时</option>
             </select>
           </label>
-          <small>影响接下来的可用时间，已发生的月份保持不变。</small>
+          <small v-if="freeHours(hours,path.life)<=0" role="status">{{freeHours(40,path.life)>0?'每周至少安排 '+(1-freeHours(0,path.life))+' 小时，才能在预留时间之外开始行动。':'每周已预留至少 40 小时，这段时间里计划会暂停。'}}</small>
+          <small v-else>影响接下来的可用时间，已发生的月份保持不变。</small>
           <button class="link" :disabled="locked || hours===last?.after.weeklyHours" @click="adjustHours">按新安排推进一个月 →</button>
         </details>
       </template>

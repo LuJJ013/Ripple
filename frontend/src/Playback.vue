@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue'
 import {ArrowRight,Clock3,Leaf,Flag,ChevronLeft,ChevronRight} from '@lucide/vue'
-import {chosen,type Result,type Path,type Moment} from './path'
+import {chosen,freeHours,type Result,type Path,type Moment} from './path'
 import MonthMap from './MonthMap.vue'
 import LifePanel from './LifePanel.vue'
 import FreeAction from './FreeAction.vue'
@@ -19,6 +19,7 @@ const memory=computed(()=>pianoMemory(props.path,props.origin,list.value))
 const last=computed(()=>list.value.at(-1)!)
 const through=computed(()=>last.value.month)
 const done=computed(()=>through.value===props.data.horizon)
+const packed=computed(()=>freeHours(last.value.after.weeklyHours,props.path.life)<=0)
 const viewed=ref<number>()
 const current=computed(()=>list.value[(viewed.value ?? through.value)-1])
 const stats=computed(()=>current.value.after)
@@ -119,10 +120,11 @@ function budget(id:string){
           <button class="primary" :disabled="busy && !playing" @click="emit('play')">{{playing?'暂停':'继续推演'}}</button>
           <button :disabled="busy||playing" @click="emit('step',through+1)">推进一个月</button>
         </div>
-        <button v-if="!path.automatic" class="line-button" :disabled="busy||playing" @click="emit('step',data.horizon)">跳到下一次选择 <ArrowRight/></button>
+        <button v-if="!path.automatic && (!packed || path.directions)" class="line-button" :disabled="busy||playing" @click="emit('step',data.horizon)">跳到下一次选择 <ArrowRight/></button>
         <button class="line-button" :disabled="busy||playing" @click="emit('step',yearEnd)">推进至第 {{yearEnd/12}} 年末 <ArrowRight/></button>
         <button v-if="path.automatic && yearEnd!==data.horizon" class="line-button" :disabled="busy||playing" @click="emit('step',data.horizon)">自动推演到终点 <ArrowRight/></button>
-        <small>{{path.automatic?'人物会按已确认的偏好处理关键选择。':'快进遇到决定也会停下，没有新选择时推进到目标月份。'}}</small>
+        <small v-if="packed">预留时间已经占满日程，计划暂时停下。可以在下方调整每周时间。</small>
+        <small v-else>{{path.automatic?'人物会按已确认的偏好处理关键选择。':'快进遇到决定也会停下，没有新选择时推进到目标月份。'}}</small>
       </div>
       <div v-else class="sheet finish">
         <span class="eyebrow">走过 {{path.years}} 年 · 这条路的结尾</span>

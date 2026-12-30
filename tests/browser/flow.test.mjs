@@ -577,6 +577,38 @@ test('旧档 v1 至 v3 保留原版本和时长',async t=>{
   }
 })
 
+test('预留耗尽每周时间时先停在当月，加回一小时才出现第一次选择',async t=>{
+  const {p,click,origin,read,widthOK}=await open(t,375,true)
+  await origin('我想学吉他。')
+  await click('全部跳过')
+  await click('调整推演设置')
+  await p.getByLabel('每周可投入',{exact:true}).selectOption('4')
+  await p.locator('.life-setup > summary').click()
+  await p.getByLabel('每周通勤').fill('2')
+  await p.getByLabel('每周留给自己').fill('1')
+  await p.getByLabel('每周预留 1 小时陪伴时间').check()
+  await click('收起设置')
+  await p.locator('.first-step [role=status]').waitFor()
+  assert.equal(await p.getByRole('button',{name:'走到第一次选择'}).count(),0)
+  await click('先看看这个月')
+  await p.locator('[data-scene-month="1"]').waitFor()
+  assert.equal((await read()).journey.through,1)
+  await click('更多玩法')
+  assert.equal(await p.getByRole('button',{name:'跳到下一次选择'}).count(),0)
+  await click('调整可用时间')
+  await p.locator('.intervene[open]').getByText(/每周至少安排 5 小时/).waitFor()
+  await p.getByLabel('调整每周时间').selectOption('5')
+  await click('按新安排推进一个月 →')
+  await p.locator('[data-room=guitar]').waitFor()
+  const next=(await read()).journey
+  assert.deepEqual(next.hours,{2:5})
+  assert.equal(next.conditions.weeklyHours,4)
+  assert.equal(next.awaiting,true)
+  await p.reload()
+  await p.locator('[data-room=guitar]').waitFor()
+  await widthOK()
+})
+
 test('双方向核对生活条件、主动采用收支参考、确认自由行动并刷新回看',async t=>{
   const {p,click,read,origin,widthOK}=await open(t,320)
   await origin('在犹豫考研还是找工作？')

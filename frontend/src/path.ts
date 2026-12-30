@@ -27,6 +27,10 @@ export type Moment = {
   causeMonth:number;after:Stats;decision:Decision|null;selected:string|null;automatic:boolean
 }
 export type Result = {events:Moment[];horizon:number;pending:Decision|null;answers:Record<number,string>}
+// Matches Living.begin before the month's number of available weeks is applied.
+export function freeHours(weekly:number,life?:LifeConfig){
+  return weekly-(life?.commute ?? 0)-(life?.reserveHours ?? 0)-(life?.family?1:0)
+}
 export const maxPaths = 12
 export const chosen = (m:Moment) => m.decision?.options.find(o=>o.id===m.selected)?.label ?? m.title
 

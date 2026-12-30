@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue'
-import {validLife,type Directions,type LifeConfig} from './path'
+import {freeHours,validLife,type Directions,type LifeConfig} from './path'
 import Benchmarks from './Benchmarks.vue'
 
 const props=defineProps<{weekly:number;directions?:Directions}>()
@@ -12,7 +12,7 @@ function setNumber(field:NumberKey,event:Event){
   const input=event.target as HTMLInputElement
   config.value={...config.value,[field]:input.value===''?undefined:input.valueAsNumber}
 }
-const available=computed(()=>props.weekly-(config.value.commute ?? 0)-(config.value.reserveHours ?? 0)-(config.value.family?1:0))
+const available=computed(()=>freeHours(props.weekly,config.value))
 const money=computed(()=>{
   const {savings,income,expenses}=config.value
   return savings!==undefined && income!==undefined && expenses!==undefined ? income-expenses : undefined
