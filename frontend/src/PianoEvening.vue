@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onUnmounted,ref} from 'vue'
-import {ArrowRight,RotateCcw,Volume2,VolumeX,X} from '@lucide/vue'
+import {ArrowRight,ChevronDown,RotateCcw,Volume2,VolumeX,X} from '@lucide/vue'
 import {empty,newJourney} from './archive'
 import {replay,type Moment,type Path} from './path'
 import ScenePhoto from './ScenePhoto.vue'
@@ -8,8 +8,8 @@ import {usePianoKey} from './usePianoKey'
 import PianoPage from './PianoPage.vue'
 import {objects,type Action} from './pianoStory'
 
-const props=defineProps<{story?:boolean;busy?:boolean}>()
-const emit=defineEmits<{answer:[id:Action];leave:[]}>()
+const props=defineProps<{story?:boolean;busy?:boolean;preview?:boolean}>()
+const emit=defineEmits<{answer:[id:Action];leave:[];samples:[]}>()
 // Only the standalone preview needs a new seed. Rewinding keeps the same external events.
 const demoPath=computed<Path>(()=>{
   const {start,seed}=newJourney('')
@@ -30,7 +30,7 @@ const hit=ref(0)
 const dark=computed(()=>!later.value && action.value==='REST')
 const controller=new AbortController()
 function leave(event:KeyboardEvent){
-  if(event.key==='Escape' && props.story && !busy.value) emit('leave')
+  if(event.key==='Escape' && props.story && !busy.value && !document.querySelector('dialog[open]')) emit('leave')
 }
 onMounted(()=>window.addEventListener('keydown',leave))
 onUnmounted(()=>{controller.abort();window.removeEventListener('keydown',leave)})
@@ -79,7 +79,7 @@ function again(){
     <div class="frame">
       <div class="film">
         <div class="room">
-          <ScenePhoto :photo="later?(action==='PLAN'?'marked':'piano'):'keys'"/>
+          <ScenePhoto :photo="later?(action==='PLAN'?'marked':'piano'):'keys'" @unavailable="story && emit('leave')"/>
           <div class="dusk"></div>
           <template v-if="!later">
             <PianoPage v-if="action==='PLAN'" drawing/>
@@ -102,7 +102,9 @@ function again(){
       <div class="mast">
         <span v-if="story" class="logo"><img src="/fork.svg" alt="">WhatIf</span>
         <a v-else href="/" class="logo" aria-label="回到 WhatIf"><img src="/fork.svg" alt="">WhatIf</a>
-        <h1>那两小节</h1>
+        <button v-if="preview" class="switch-sample" :disabled="busy" aria-haspopup="dialog"
+          @click="emit('samples')">换个场景<ChevronDown/></button>
+        <h1 v-else>那两小节</h1>
         <button :aria-label="muted?'打开琴声':'关闭琴声'" @click="toggle"><VolumeX v-if="muted"/><Volume2 v-else/></button>
         <button v-if="story" aria-label="查看其他选择" title="查看其他选择" :disabled="busy" @click="emit('leave')"><X/></button>
         <a v-else href="/" aria-label="退出试玩"><X/></a>
@@ -116,7 +118,7 @@ function again(){
         <template v-else-if="action">
           <p :key="action">{{objects[action].line}}</p>
           <small v-if="error" role="alert">暂时没连上推演服务。今晚的选择还在。</small>
-          <button :disabled="busy" @click="lookAhead">{{story?'今晚就这样过':busy?'日子慢慢过去…':error?'再试一次':'后来呢？'}}<ArrowRight/></button>
+          <button :disabled="busy" @click="lookAhead">{{preview?'看看一年之后':story?'今晚就这样过':busy?'日子慢慢过去…':error?'再试一次':'后来呢？'}}<ArrowRight/></button>
         </template>
         <template v-else>
           <p>好久没坐在这里了。手还记得那两小节吗？</p>
@@ -143,6 +145,7 @@ function again(){
 .mast img{width:25px}
 .mast svg{width:20px;height:20px;filter:drop-shadow(0 2px 2px #0006)}
 .mast button,.mast a:last-child{width:40px;height:40px;justify-content:center}
+.mast .switch-sample{width:auto;margin-right:auto}
 .evening :is(a,button):focus-visible{outline:2px solid #ffdaa0;outline-offset:3px}
 .point{position:absolute;display:grid;place-items:center;touch-action:manipulation;padding:0;min-height:44px;border-radius:7px}
 .point.keyboard{left:34%;top:61.7%;width:44%;height:9%;translate:0 -50%}

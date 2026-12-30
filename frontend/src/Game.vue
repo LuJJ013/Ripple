@@ -22,7 +22,7 @@ import {message,maxPaths,replay,restorePath,type Path} from './path'
 import './game.css'
 
 const props=defineProps<{save:Save;preview?:boolean}>()
-const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[];leave:[];home:[]}>()
+const emit=defineEmits<{update:[save:Save];edit:[];erase:[];profile:[];leave:[];home:[];samples:[]}>()
 const {path,data,directions,life,toggleRoutes,rememberSetup,years,scenario,scenes,conditions,speed,automatic,done,through,horizon,delay,
   playing,busy,error,setup,advance,play,pause,settings,act,persist}=usePlay(()=>props.save,s=>emit('update',s),props.preview)
 const origin=props.save.origin
@@ -316,10 +316,11 @@ function drop(p:Path){
     </div>
     <component :is="inStory?ScenePlayback:Playback" v-if="data && path" :origin="origin"
         v-bind="inStory?{preview,error}:{}"
-        v-on="inStory?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go,restart,toEnd}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
+        v-on="inStory?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),samples:()=>emit('samples'),navigate:go,restart,toEnd}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
         <button v-if="data.events.some(e=>e.decision)" class="primary" :disabled="busy" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
+        <button v-if="preview" class="link" :disabled="busy" aria-haspopup="dialog" @click="emit('samples')">换个场景</button>
         <button v-if="!preview && years<maxYears" class="link" :disabled="busy" @click="anotherYear">再走一年 <ArrowRight/></button>
         <button v-if="!preview" class="link" @click="go('letters')">读一封来自未来的信</button>
       </template>

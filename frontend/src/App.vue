@@ -8,7 +8,9 @@ import Vault from './Vault.vue'
 import Interview from './Interview.vue'
 import TrainScene from './TrainScene.vue'
 import {summary,type Profile} from './profile'
-import {api,message,type Path,type Scenes} from './path'
+import {message} from './path'
+import {trials,trialSave,type TrialId} from './trials'
+import TrialPicker from './TrialPicker.vue'
 import {empty,readSave,writeSave,newJourney,type Origin,type Save} from './archive'
 
 const fields = [
@@ -19,9 +21,14 @@ const fields = [
 ] as const
 const saved=ref<Save>()
 const demo=ref<Save>()
+const entry=trials.find(t=>t.id===new URLSearchParams(location.search).get('scene'))
+const sample=ref<TrialId>('coast')
+const episode=ref(0)
+const picker=ref<InstanceType<typeof TrialPicker>>()
+let trialRequest:AbortController|undefined
 let readError=''
 try{saved.value=readSave()} catch{readError='无法读取档案，原有记录未被覆盖。'}
-const stage=ref<'menu'|'write'|'edit'|'interview'|'story'|'demo'>(saved.value?'story':'menu')
+const stage=ref<'menu'|'write'|'edit'|'interview'|'story'|'demo'>(saved.value && !entry?'story':'menu')
 const opening=computed(()=>['menu','write','edit','interview'].includes(stage.value))
 const activeGame=computed(()=>stage.value==='story' && saved.value && (!saved.value.journey?.through || saved.value.journey.version===4))
 const text=ref(saved.value?.text || '')
@@ -47,26 +54,33 @@ function restore(){
   if(!saved.value) return
   text.value=saved.value.text; origin.value={...saved.value.origin}; go('story')
 }
-async function tryDemo(){
+function trialUrl(id?:TrialId){
+  const url=new URL(location.href)
+  if(id) url.searchParams.set('scene',id)
+  else url.searchParams.delete('scene')
+  if(url.href!==location.href) history.replaceState(history.state,'',url)
+}
+async function tryDemo(id:TrialId='coast'){
   if(busy.value) return
   busy.value=true
   error.value=''
+  const request=trialRequest=new AbortController()
   try{
-    const sample={...empty(),wish:'想去海边生活一年',question:'搬到海边，还是把现在的生活过得不一样？'}
-    const info=await api<Scenes>('scenarios',sample)
-    const move=info.directions.MOVE
-    const date=today()
-    const {start,seed}=newJourney(date)
-    const journey:Path={version:4,id:crypto.randomUUID(),name:'海边的一年',scenario:'MOVE',years:1,life:{a:'MOVE',b:'GENERAL'},
-      start,seed,through:1,answers:{},hours:{},changes:{},awaiting:true,automatic:false,
-      conditions:{weeklyHours:5,allowContacts:false,allowCosts:false},
-      directions:{a:{...move.a,name:'去海边试住'},b:{...move.b,name:'留下来，换种过法'}}}
-    demo.value={text:'',origin:sample,date,journey}
+    const next=await trialSave(id,today(),request.signal)
+    if(request.signal.aborted) return
+    if(stage.value==='demo') trialUrl(id)
+    picker.value?.close()
+    demo.value=next
+    sample.value=id
+    episode.value++
     go('demo')
-  }catch(e){error.value=message(e)}
-  finally{busy.value=false}
+    window.scrollTo({top:0})
+  }catch(e){if(!request.signal.aborted) error.value=message(e)}
+  finally{busy.value=false;trialRequest=undefined}
 }
+if(entry) tryDemo(entry.id)
 function leaveDemo(){
+  trialUrl()
   demo.value=undefined
   if(saved.value) restore()
   else startWriting()
@@ -129,12 +143,12 @@ function erase(){
       <h1 class="title" aria-label="如果，换一条路呢？">如果，<br>换一条路呢？</h1>
       <p v-if="firstVisit" class="welcome">第一次玩？选一次，看看一年后的自己。</p>
       <div class="launch">
-        <button v-if="firstVisit" class="primary demo" :disabled="busy" @click="tryDemo">
+        <button v-if="firstVisit" class="primary demo" :disabled="busy" @click="tryDemo()">
           <Play fill="currentColor"/>{{busy?'准备中…':'试玩一年'}}
         </button>
         <button v-if="saved" class="primary" :disabled="busy" @click="restore">继续我的故事<ArrowRight/></button>
         <button v-else :class="{primary:!firstVisit}" :disabled="busy" @click="startWriting">{{text?'继续写我的故事':'开始我的故事'}}<ArrowRight/></button>
-        <button v-if="!firstVisit" type="button" class="demo" :disabled="busy" @click="tryDemo">
+        <button v-if="!firstVisit" type="button" class="demo" :disabled="busy" @click="tryDemo()">
           <Play fill="currentColor"/>{{busy?'准备中…':'试玩一年'}}
         </button>
       </div>
@@ -168,7 +182,11 @@ function erase(){
       <button v-if="!saved" class="back-menu" :disabled="busy" @click="go('menu')"><ArrowLeft/>返回首页</button>
       <Vault v-if="!saved && !readError" :disabled="busy"/>
     </section>
-    <Game v-else-if="stage==='demo' && demo" :save="demo" preview @update="demo=$event" @leave="leaveDemo"/>
+    <template v-else-if="stage==='demo' && demo">
+      <Game :key="episode" :save="demo" preview @update="demo=$event" @leave="leaveDemo" @samples="picker?.show()"/>
+      <TrialPicker ref="picker" :active="sample" :busy="busy" :error="error" @pick="tryDemo"
+        @dismiss="trialRequest?.abort();error=''"/>
+    </template>
     <section v-else-if="stage==='edit'">
       <div class="kicker">ORIGIN &nbsp; 00</div>
       <h1>这是现在的你吗？</h1>
@@ -206,7 +224,7 @@ function erase(){
       <Timeline :save="saved" @update="saved=$event" @edit="go('edit')" @erase="erase"/>
       <button @click="go('menu')">返回列车首页</button>
     </section>
-    <p v-if="error" class="error" role="alert">{{error}}</p>
+    <p v-if="error && stage!=='demo'" class="error" role="alert">{{error}}</p>
     <footer><LockKeyhole/>{{stage==='demo'?'试玩内容只在本页有效，退出或刷新即清除':'档案仅保存在此浏览器 · 无需注册'}}
       <a v-if="stage==='menu'" href="/room.html" target="_blank" rel="noopener">去窗边坐坐 ↗</a>
     </footer>

@@ -15,7 +15,7 @@ const props=defineProps<{
 }>()
 defineEmits<{select:[id:string];month:[value:number];more:[];go:[];manage:[]}>()
 const title=computed(()=>{
-  if(props.demo && props.point.month===2) return '这一年，你想从哪里开始？'
+  if(props.demo && props.path.directions && props.point.month===2) return '这一年，你想从哪里开始？'
   if(props.point.month===2 && props.point.decision?.options.some(o=>o.id==='DO')) return '那段空闲，你想怎么过？'
   return props.point.decision!.prompt
 })

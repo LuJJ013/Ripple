@@ -22,7 +22,7 @@ const prompts:Partial<Record<Photo,string>>={
 }
 const prompt=computed(()=>{
   if(props.decision.month!==2) return props.decision.prompt
-  if(props.preview) return '这一年，你想住在哪里？'
+  if(props.preview && routes.value) return '这一年，你想住在哪里？'
   return routes.value ? props.decision.prompt : prompts[scene.value] ?? props.decision.prompt
 })
 

@@ -8,7 +8,7 @@ import ScenePhoto from './ScenePhoto.vue'
 import SceneTouch from './SceneTouch.vue'
 import PianoPage from './PianoPage.vue'
 
-const props=defineProps<{room:ObjectRoom;busy:boolean}>()
+const props=defineProps<{room:ObjectRoom;busy:boolean;preview?:boolean}>()
 const emit=defineEmits<{answer:[id:string];leave:[]}>()
 const selected=ref<string>()
 const active=computed(()=>props.room.points.find(p=>p.option.id===selected.value))
@@ -83,7 +83,7 @@ function bounds({rect:[x,y,w,h]}:Spot){
         </button>
       </template>
       <template v-else>
-        <p class="invitation">碰一碰发光的物件，想好了再决定。</p>
+        <p class="invitation">{{preview?'碰一碰发光的物件，选好再看一年后的自己。':'碰一碰发光的物件，想好了再决定。'}}</p>
         <div v-if="room.extras.length" class="extra-choices">
           <button v-for="o in room.extras" :key="o.id" :data-option="o.id" :aria-description="o.tradeoff"
             :disabled="busy" @click="useExtra(o.id)">

@@ -17,7 +17,7 @@ const ObjectScene=defineAsyncComponent(()=>import('./ObjectScene.vue'))
 const PianoEvening=defineAsyncComponent(()=>import('./PianoEvening.vue'))
 const props=defineProps<{data:Result;path:Path;origin:Origin;busy:boolean;playing:boolean;preview?:boolean;error?:string}>()
 const emit=defineEmits<{answer:[id:string];step:[through:number];play:[];pause:[];fork:[month:number];
-  settings:[];timeline:[];leave:[];restart:[];toEnd:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
+  settings:[];timeline:[];leave:[];samples:[];restart:[];toEnd:[];navigate:[tab:'fork'|'parallel'|'letters']}>()
 const last=computed(()=>props.data.events.at(-1)!)
 const pending=computed(()=>props.data.pending)
 const demoFirst=computed(()=>props.preview && pending.value?.month===2)
@@ -65,11 +65,14 @@ watch(()=>[last.value.month,pending.value?.month],()=>{
 
 <template>
   <div class="story-view" :data-month="pending?.month ?? last.month" :aria-busy="busy">
-    <PianoEvening v-if="inRoom" story :busy="busy" @answer="answer" @leave="showList=true"/>
+    <PianoEvening v-if="inRoom" story :preview="preview" :busy="busy" @answer="answer"
+      @leave="showList=true" @samples="emit('samples')"/>
     <template v-else>
       <div class="scene-bar">
         <span class="logo"><img src="/fork.svg" alt="">WhatIf</span>
-        <span v-if="preview" class="scene-date">试玩</span>
+        <button v-if="demoFirst" class="switch-sample" :disabled="busy" aria-haspopup="dialog"
+          @click="emit('samples')">换个场景<ChevronDown/></button>
+        <span v-else-if="preview" class="scene-date">试玩</span>
         <span v-else-if="pending" class="scene-date">第 {{pending.month}} 个月</span>
         <button v-else class="scene-date" :aria-expanded="info" :aria-label="'第 '+last.month+' 个月的推演依据'"
           @click="emit('pause');info=!info">第 {{last.month}} 个月 <ChevronDown/></button>
@@ -89,14 +92,14 @@ watch(()=>[last.value.month,pending.value?.month],()=>{
         <small>当时想做的事 · {{last.after.target}}</small>
       </div>
       <template v-if="pending">
-        <ObjectScene v-if="room && !showList" :key="pending.month" :room="room" :busy="busy"
+        <ObjectScene v-if="room && !showList" :key="pending.month" :room="room" :busy="busy" :preview="demoFirst"
           @answer="answer" @leave="showList=true"/>
         <SceneChoices v-else :key="pending.month" :path="path" :origin="origin" :previous="last" :decision="pending"
           :busy="busy" :preview="preview" @answer="answer"/>
-        <div class="alternate-actions" v-if="!demoFirst">
+        <div class="alternate-actions" v-if="!demoFirst || room || piano">
           <button v-if="room" :disabled="busy" @click="showList=!showList">{{showList?'回到物件':'直接看选项'}}</button>
           <button v-if="piano" :disabled="busy" @click="showList=false"><ArrowLeft/>走到琴边</button>
-          <button :disabled="busy" aria-haspopup="dialog" @click="other?.showModal()">其他做法 <ChevronDown/></button>
+          <button v-if="!demoFirst" :disabled="busy" aria-haspopup="dialog" @click="other?.showModal()">其他做法 <ChevronDown/></button>
         </div>
         <dialog v-if="!demoFirst" class="scene-menu" ref="other" aria-label="其他做法">
           <div class="spread"><b>其他做法</b><button aria-label="返回场景" @click="other?.close()"><X/></button></div>

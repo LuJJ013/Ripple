@@ -13,6 +13,8 @@
 .scene-tool svg{width:20px;height:20px}
 .scene-tool:hover:enabled{background:#281e18a3}
 .quit-demo{font-size:14px}
+.switch-sample{min-height:40px;font-size:14px;gap:4px;margin-left:clamp(8px,1vw,16px);white-space:nowrap}
+.switch-sample svg{width:15px}
 .scene-info{position:absolute;z-index:2;top:calc(max(14px,3.4dvh,env(safe-area-inset-top)) + 55px);left:var(--margin);max-width:87%;padding:16px 22px;font-size:14px;background:#201c16e6;backdrop-filter:blur(16px);border-radius:14px;box-shadow:0 12px 56px #0003}
 .scene-info small{margin-top:5px}
 .alternate-actions{position:absolute;bottom:max(12px,env(safe-area-inset-bottom),3.4dvh);left:0;right:0;display:flex;align-items:center;justify-content:center;gap:28px;font-size:14px;text-shadow:0 1px 8px #101010,0 0 20px #121212}
@@ -55,7 +57,7 @@
  .scene-tool svg{width:17px;height:17px}
  .scene-bar .logo{font-size:21px;gap:4px}
  .scene-bar .logo img{width:20px}
- .scene-date,.quit-demo,.alternate-actions{font-size:12px}
+ .scene-date,.quit-demo,.alternate-actions,.switch-sample{font-size:12px}
  .scene-date:before{margin:0 5px}
  .scene-menu{padding:15px}
  .scene-controls{gap:6px 14px;margin-top:20px}
