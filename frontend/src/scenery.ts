@@ -50,6 +50,8 @@ function detail(label:string,scene:Scene):Photo|undefined {
   if(/留在原|留在这|留下来|不挪窝|家附近|街坊|原来的地方/.test(text)) return 'neighborhood'
   if(/回老家|回到老家|回乡|回家乡|返乡|回村/.test(text)) return 'hometown'
   if(/海边|海滨|海岛|海岸/.test(text)) return 'coast'
+  if(scene==='STUDY' && /考试|高考|中考|考研|备考|升学|读研/.test(text)) return 'study'
+  if(scene==='PROJECT' && /编程|软件项目|做网站|开发软件/.test(text)) return 'project'
   if(/跑步|晨跑|夜跑|长跑|慢跑|马拉松|田径/.test(text)) return 'running'
   if(/画画|绘画|插画|水彩|油画|素描|美术|画一幅|学画/.test(text)) return 'painting'
   if(/吉他/.test(text)) return 'guitar'

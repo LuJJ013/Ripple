@@ -2,6 +2,7 @@ package com.jjlu.whatif.simulation;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 import static com.jjlu.whatif.simulation.Conditions.Background.*;
 import static com.jjlu.whatif.simulation.Scenario.*;
@@ -128,14 +129,20 @@ final class Arc {
 
     private final Scenario scene;
     private final List<Stage> stages;
+    private final Activity activity;
     private final int firstMonth, initialPreparation;
     private int stage, lastMonth, wins, cycles;
     private boolean recovering;
     private String memory = "";
 
     Arc(Scenario scene, Conditions conditions, int firstMonth) {
+        this(scene, conditions, firstMonth, "");
+    }
+
+    Arc(Scenario scene, Conditions conditions, int firstMonth, String subject) {
         if (firstMonth < 1) throw new IllegalArgumentException("first month");
         this.scene = Objects.requireNonNull(scene);
+        activity = scene == GENERAL ? Activity.identify(subject) : null;
         this.firstMonth = firstMonth;
         stages = switch (scene) {
             case WORK -> JOB;
@@ -144,7 +151,7 @@ final class Arc {
             case MUSIC -> PIANO;
             case MOVE -> LOCATION;
             case CARE -> TIME;
-            case GENERAL -> PLAN;
+            case GENERAL -> activity == null ? PLAN : stagesFor(activity);
         };
         var bg = conditions.background();
         if (scene == WORK) {
@@ -155,6 +162,19 @@ final class Arc {
         }
     }
 
+    // Keep the timing and difficulty of every saved v4 decision, including 128-run replays.
+    private static List<Stage> stagesFor(Activity activity) {
+        return IntStream.range(0, PLAN.size()).mapToObj(i -> {
+            var words = activity.chapters.get(i);
+            var rule = PLAN.get(i);
+            return new Stage(words.name(), words.goal(), words.attempt(), words.practice(), words.check(),
+                    words.success(), words.setback(), rule.adjustment, rule.months);
+        }).toList();
+    }
+
+    String opening() { return activity == null ? scene.opening : activity.opening; }
+    String direct() { return activity == null ? scene.direct : activity.direct; }
+    String plan() { return activity == null ? scene.plan : activity.plan; }
     int initialPreparation() { return initialPreparation; }
     private Stage current() { return stages.get(stage); }
     String phase() { return current().name; }

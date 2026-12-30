@@ -1096,6 +1096,37 @@ test('不同起点的物件可直接触碰，刷新不保留试选，确认只�
   }
 })
 
+test('画画与跑步从两幅图进入不同的机会，改选后故事、动作和结果都归属新路线',async t=>{
+  const {p,origin,click,read}=await open(t,390,true,true)
+  await origin('我想学画画，还是去跑步？')
+  await click('全部跳过')
+  await click('走到第一次选择')
+  await p.locator('[data-option="A"]').tap()
+  await p.locator('.scene-moment [data-photo=painting]').waitFor()
+  assert.match(await p.locator('.scene-words p').innerText(),/叶子/)
+  const first=(await read()).journey
+  await click('回到第 2 个月改选')
+  await click('沿这条路继续')
+  await p.locator('.scene-moment [data-photo=running]').waitFor()
+  await click('更多玩法')
+  await click('跳到下一次选择')
+  const room=p.locator('.object-room[data-room=running]')
+  await room.waitFor()
+  assert.match(await room.locator('h1').innerText(),/弯道/)
+  await click('踏上跑道')
+  await p.locator('[data-effect=steps]').waitFor()
+  const at=(await read()).journey.through+1
+  await room.locator('.commit').tap()
+  await click('更多玩法')
+  await click('推进一个月')
+  await p.locator('[data-scene-month="'+(at+1)+'"]').waitFor()
+  const result=await p.locator('.scene-words p').innerText()
+  assert.match(result,/弯道|跑道/)
+  assert.doesNotMatch(result,/叶子|画纸/)
+  assert.equal((await read()).journey.answers[at],'TRY')
+  assert.deepEqual((await read()).others[0],first)
+})
+
 test('场景图片不可用时，文字选项仍能继续推演',async t=>{
   const {p,origin,read,click}=await open(t,375,true)
   await p.route('**/scenes/craft.png',r=>r.abort())

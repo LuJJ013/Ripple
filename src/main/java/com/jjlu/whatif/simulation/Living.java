@@ -13,6 +13,7 @@ public final class Living {
     private final Arc[] arcs=new Arc[2];
     private final int[] skill=new int[2], failed=new int[2];
     private final Scenario[] scenes;
+    private final String[] subjects;
     private int side=-1;
     private int totalSpare, totalFamily, highStressMonths;
     private int stress, work, capacity, family, commute, spare, shortage, weeks;
@@ -20,11 +21,13 @@ public final class Living {
     private int memoryMonth;
     private String memory="";
 
-    Living(PathEngine.Plan plan) {
+    Living(PathEngine.Plan plan, Origin origin) {
         config=plan.life();
         rules=plan.conditions();
         scenes=plan.directions()==null? new Scenario[]{plan.scenario(),plan.scenario()} :
                 new Scenario[]{config.a(),config.b()};
+        subjects=plan.directions()==null ? new String[]{origin.focus()} :
+                new String[]{plan.directions().a().name(),plan.directions().b().name()};
         if(config.savings()!=null && config.income()!=null && config.expenses()!=null)
             balance=Long.valueOf(config.savings());
         if(plan.directions()==null) activate(0,1);
@@ -33,7 +36,7 @@ public final class Living {
     int activate(int next,int m){
         side=next;
         if(arcs[side]==null){
-            arcs[side]=new Arc(scenes[side],rules,m);
+            arcs[side]=new Arc(scenes[side],rules,m,subjects[side]);
             skill[side]=arcs[side].initialPreparation()*4;
         }
         return Math.min(7,arc().initialPreparation()+arc().experience()+skill[side]/25);

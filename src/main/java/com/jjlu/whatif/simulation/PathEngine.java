@@ -119,7 +119,7 @@ public final class PathEngine {
             this.rules = plan.conditions();
             this.seed = journey.seed();
             this.weekly = rules.weeklyHours();
-            living=plan.life()==null?null:new Living(plan);
+            living=plan.life()==null?null:new Living(plan,journey.origin());
             if(living!=null) {
                 if(living.arc()!=null) preparation=living.arc().initialPreparation();
                 return;
@@ -157,9 +157,10 @@ public final class PathEngine {
             String prompt;
             if (m == 2) {
                 prompt = "第一段空闲，想先弄清什么？";
-                String direct = scene == Scenario.WORK && rules.job() ? rules.jobStep() : scene.direct;
+                String direct = scene == Scenario.WORK && rules.job() ? rules.jobStep() :
+                        living==null ? scene.direct : living.arc().direct();
                 options.add(new Option("DO", direct, "多花点时间，亲手试试哪里最难"));
-                options.add(new Option("PLAN", scene.plan, "先摸清情况，给今天留点空闲"));
+                options.add(new Option("PLAN", living==null ? scene.plan : living.arc().plan(), "先摸清情况，给今天留点空闲"));
             } else {
                 if (preparation < 3 && m < nextChoice + 2) return null;
                 prompt = (lastFailed
@@ -231,7 +232,8 @@ public final class PathEngine {
                 choose(decision, selected);
             } else if (month == 1) {
                 String start = plan.directions()!=null ? "你把「"+plan.directions().a().name()+"」和「"+plan.directions().b().name()+"」的普通一天写在一起"
-                        : scene == Scenario.WORK && rules.job() ? rules.firstStep() : "你决定" + scene.opening;
+                        : scene == Scenario.WORK && rules.job() ? rules.firstStep() :
+                        "你决定" + (living==null ? scene.opening : living.arc().opening());
                 work(1, 1, 1);
                 String focus = journey.origin().focus();
                 if (focus.codePointCount(0,focus.length()) > 44)
