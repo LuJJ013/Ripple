@@ -29,8 +29,6 @@ function choose(id:string){
 
 <style scoped>
 .enter-room{margin-top:14px;font-weight:500;gap:18px;color:var(--gold)}
-.chat-conversation .enter-room{margin-left:auto;padding:12px 22px;background:#345f4e;border-radius:28px;color:white}
-.chat-conversation .enter-room:hover:enabled{background:#294c40;color:white}
 .piano-room{width:100%;height:100%;max-width:none;max-height:none;background:#151411;border:none;padding:0;overscroll-behavior:contain}
 .piano-room::backdrop{background:#151411}
 </style>

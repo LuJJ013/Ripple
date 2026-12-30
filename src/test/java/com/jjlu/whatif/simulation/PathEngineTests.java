@@ -87,6 +87,8 @@ class PathEngineTests {
     @Test void noAgeOrJobGuessing() {
         assertEquals(Scenario.GENERAL, Scenario.suggest(new Origin("16","高中生","","")));
         assertEquals(Scenario.MOVE, Scenario.suggest(new Origin("45","工作","想回老家","")));
+        assertEquals(Scenario.MOVE, Scenario.suggest(new Origin("","","换个城市生活","")));
+        assertEquals(Scenario.MOVE, Scenario.suggest(new Origin("","","","换一座城市会怎么样？")));
         assertEquals(Scenario.WORK, Scenario.suggest(new Origin("60","","想回老家找工作","")));
         assertEquals(Scenario.GENERAL, Scenario.suggest(new Origin("","","不想考研","")));
         var p = new Plan(Scenario.WORK,new Conditions(3,false,false,Conditions.Background.OFFER,null),Map.of(),Map.of(),Map.of());

@@ -3,8 +3,6 @@ import App from './App.vue'
 import {isDesign} from './choiceDesign'
 import './style.css'
 
-import './dialogue.css'
-
 import './opening.css'
 
 const params=new URLSearchParams(location.search)

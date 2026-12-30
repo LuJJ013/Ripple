@@ -67,7 +67,7 @@ public enum Scenario {
         if (focus.matches("(?s).*(钢琴|弹琴|键盘乐器).*")) return MUSIC;
         if (focus.matches("(?s).*(开源|编程|软件项目|程序开发|做项目|做网站).*")) return PROJECT;
         if (focus.matches("(?s).*(求职|找工作|换工作|换份工作|换个工作|转行|应聘|辞职|跳槽|换岗|转岗|换行业|回(?:老家|家乡|乡)工作|职场|面试|入职|录用|就业|offer).*")) return WORK;
-        if (focus.matches("(?s).*(搬家|搬到|换城市|回老家|回乡|定居|旅居|试住|住一年|换个地方).*")) return MOVE;
+        if (focus.matches("(?s).*(搬家|搬到|换(?:一?[个座])?城市|回老家|回乡|定居|旅居|试住|住一年|换个地方).*")) return MOVE;
         if (focus.matches("(?s).*(陪伴|陪|照顾)(家人|父母|孩子|爸妈|老人).*")) return CARE;
         if (focus.matches("(?s).*(学习|考试|高考|中考|考研|升学|选科|读研|读书|补习|备考|数学|英语).*")) return STUDY;
         return GENERAL;

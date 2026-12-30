@@ -61,7 +61,7 @@ function detail(label:string,scene:Scene):Photo|undefined {
   if(/考研|备考|上学|读研|读书|自习|考证|复习|学习/.test(text)) return 'study'
   if(/找工作|求职|岗位|面试|就业|应聘|转行|跳槽|上班/.test(text)) return 'work'
   if(/创业|开源|编程|做网站|做项目|做产品|写代码|开发软件/.test(text)) return 'project'
-  if(/搬家|搬到|搬去|换城市|试住|租房/.test(text)) return 'move'
+  if(/搬家|搬到|搬去|换(?:一?[个座])?城市|换个地方生活|试住|租房/.test(text)) return 'move'
   if(/休息|休整|放松|休假/.test(text)) return 'rest'
   if(/陪伴|照顾/.test(text)) return 'care'
   if(/写作|写小说|写日记|写书/.test(text)) return 'plan'

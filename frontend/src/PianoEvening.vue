@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,nextTick,onUnmounted,ref} from 'vue'
+import {computed,nextTick,onMounted,onUnmounted,ref} from 'vue'
 import {ArrowRight,RotateCcw,Volume2,VolumeX,X} from '@lucide/vue'
 import {empty,newJourney} from './archive'
 import {replay,type Moment,type Path} from './path'
@@ -8,7 +8,7 @@ import {usePianoKey} from './usePianoKey'
 import PianoPage from './PianoPage.vue'
 import {objects,type Action} from './pianoStory'
 
-const props=defineProps<{story?:boolean}>()
+const props=defineProps<{story?:boolean;busy?:boolean}>()
 const emit=defineEmits<{answer:[id:Action];leave:[]}>()
 // Only the standalone preview needs a new seed. Rewinding keeps the same external events.
 const demoPath=computed<Path>(()=>{
@@ -19,7 +19,8 @@ const demoPath=computed<Path>(()=>{
 })
 const action=ref<Action>()
 const later=ref<Moment>()
-const busy=ref(false)
+const requesting=ref(false)
+const busy=computed(()=>requesting.value || props.busy)
 const error=ref(false)
 const keyboard=ref<HTMLButtonElement>()
 const rewind=ref<HTMLButtonElement>()
@@ -28,7 +29,11 @@ const keyPosition=ref(.5)
 const hit=ref(0)
 const dark=computed(()=>!later.value && action.value==='REST')
 const controller=new AbortController()
-onUnmounted(()=>controller.abort())
+function leave(event:KeyboardEvent){
+  if(event.key==='Escape' && props.story && !busy.value) emit('leave')
+}
+onMounted(()=>window.addEventListener('keydown',leave))
+onUnmounted(()=>{controller.abort();window.removeEventListener('keydown',leave)})
 
 function touch(id:Action,event:MouseEvent){
   if(busy.value || later.value) return
@@ -48,7 +53,7 @@ async function lookAhead(){
     emit('answer',action.value)
     return
   }
-  busy.value=true
+  requesting.value=true
   error.value=false
   try{
     const origin={...empty(),wish:'我想重新学钢琴'}
@@ -59,7 +64,7 @@ async function lookAhead(){
     await nextTick()
     rewind.value?.focus({preventScroll:true})
   }catch{if(!controller.signal.aborted) error.value=true}
-  finally{busy.value=false}
+  finally{requesting.value=false}
 }
 function again(){
   later.value=undefined
@@ -70,7 +75,7 @@ function again(){
 </script>
 
 <template>
-  <div class="evening" :class="{dark,after:later}">
+  <div class="evening" :class="{dark,after:later,'in-story':story}">
     <div class="frame">
       <div class="film">
         <div class="room">
@@ -99,7 +104,7 @@ function again(){
         <a v-else href="/" class="logo" aria-label="回到 WhatIf"><img src="/fork.svg" alt="">WhatIf</a>
         <h1>那两小节</h1>
         <button :aria-label="muted?'打开琴声':'关闭琴声'" @click="toggle"><VolumeX v-if="muted"/><Volume2 v-else/></button>
-        <button v-if="story" aria-label="先不决定，回到故事" @click="emit('leave')"><X/></button>
+        <button v-if="story" aria-label="查看其他选择" title="查看其他选择" :disabled="busy" @click="emit('leave')"><X/></button>
         <a v-else href="/" aria-label="退出试玩"><X/></a>
       </div>
       <div class="voice" aria-live="polite">
@@ -149,6 +154,7 @@ function again(){
 .bead span{position:absolute;bottom:24px;white-space:nowrap;background:#191610c7;border-radius:6px;color:#fff8ea;padding:4px 10px;font-size:13px;opacity:0}
 .lamp .bead span{bottom:auto;top:24px;right:-16px}
 .point:focus-visible .bead span{opacity:1}
+.in-story .point:not([aria-pressed=true]) .bead span{opacity:1;pointer-events:auto;cursor:pointer}
 .point[aria-pressed=true]:not(.lamp) .bead{opacity:0}
 @media(hover:hover){.point:hover .bead span,.point[aria-pressed=true]:hover .bead{opacity:1}}
 .strike{position:absolute;top:35%;height:32%;width:2.1%;translate:-50% 0;background:#fff5cf;box-shadow:0 0 18px 6px #ffe3a0;border-radius:25%;opacity:0}

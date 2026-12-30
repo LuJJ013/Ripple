@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import {computed,ref,watch,nextTick} from 'vue'
-import {ArrowLeft,ArrowRight,ChevronDown,GitFork,MessagesSquare,X} from '@lucide/vue'
+import {ArrowLeft,ArrowRight,ChevronDown,GitFork,Clapperboard,X} from '@lucide/vue'
 import type {Save} from './archive'
 import {maxYears} from './archive'
 import {usePlay} from './usePlay'
 import {summary} from './profile'
 import Playback from './Playback.vue'
-import ChatPlayback from './ChatPlayback.vue'
+import ScenePlayback from './ScenePlayback.vue'
 import LifeSetup from './LifeSetup.vue'
 import DirectionEditor from './DirectionEditor.vue'
 import Crossroads from './Crossroads.vue'
@@ -36,26 +36,23 @@ const hours=ref(4)
 watch(last,m=>{if(m) hours.value=m.after.weeklyHours})
 const view=ref<'play'|'fork'|'parallel'|'letters'>('play')
 const displayKey='whatif:playback-view'
-function preferredChat(){
+function preferredStory(){
   try{return localStorage.getItem(displayKey)!=='timeline'}catch{return true}
 }
-const chat=ref(preferredChat())
+const story=ref(props.preview || preferredStory())
 const panel=ref<HTMLDialogElement>()
-const inChat=computed(()=>!!(chat.value && view.value==='play' && path.value && data.value))
+const inStory=computed(()=>!!(story.value && view.value==='play' && path.value && data.value))
 const setting=computed(()=>settingPhotos(path.value ?? {
   scenario:scenario.value ?? 'GENERAL',directions:directions.value,life:life.value
 },origin,last.value))
 const hasScene=computed(()=>view.value==='play' ? !!(path.value && data.value) :
   view.value==='fork' && data.value?.events.some(e=>e.decision))
-// Only a fresh start gets the opening message. Reloading or switching views is silent.
-const greet=ref(!!props.preview || !through.value)
-watch(data,()=>{greet.value=false},{once:true,flush:'post'})
 function changeView(value:boolean){
   if(busy.value) return
   pause()
-  chat.value=value
+  story.value=value
   if(!props.preview){
-    try{ localStorage.setItem(displayKey,value?'chat':'timeline') }catch{ /* 保留本页偏好 */ }
+    try{ localStorage.setItem(displayKey,value?'story':'timeline') }catch{ /* 保留本页偏好 */ }
   }
   nextTick(()=>window.scrollTo({top:0}))
 }
@@ -67,7 +64,7 @@ function preferences(){
 const demoFirst=computed(()=>!!props.preview && through.value===1 && !!data.value?.pending)
 const backToPlay=computed(()=>view.value==='fork' || (props.preview && view.value==='parallel'))
 function adjustHours(){
-  if(inChat.value) panel.value?.close()
+  if(inStory.value) panel.value?.close()
   advance(through.value+1,undefined,hours.value)
 }
 function decide(id:string){
@@ -82,7 +79,7 @@ function top(){
 function go(tab:typeof view.value,month?:number){
   if(busy.value) return
   pause()
-  if(inChat.value) panel.value?.close()
+  if(inStory.value) panel.value?.close()
   error.value=''
   choiceMonth.value=month
   view.value=tab
@@ -158,11 +155,11 @@ function drop(p:Path){
 </script>
 
 <template>
-  <section class="game" :class="{'chat-mode':inChat,'quiet-start':ready && !customizing,'revisit':view==='fork'}">
+  <section class="game" :class="{'scene-mode':inStory,'quiet-start':ready && !customizing,'revisit':view==='fork'}">
     <StoryBackdrop v-if="!hasScene" :photos="setting"/>
-    <component :is="inChat?'dialog':'div'" ref="panel" :class="inChat?'chat-settings':'game-top'"
-      :aria-label="inChat?'推演设置':undefined">
-    <div v-if="inChat" class="spread"><b>推演设置</b>
+    <component :is="inStory?'dialog':'div'" ref="panel" :class="inStory?'scene-menu':'game-top'"
+      :aria-label="inStory?'推演设置':undefined">
+    <div v-if="inStory" class="spread"><b>推演设置</b>
       <button aria-label="关闭设置" @click="panel?.close()"><X/></button>
     </div>
     <div v-if="backToPlay" class="spread">
@@ -209,7 +206,7 @@ function drop(p:Path){
     </nav>
 
     <template v-if="view==='play'">
-      <button v-if="path && data && !inChat" class="switch-chat" :disabled="busy" @click="changeView(true)"><MessagesSquare/>切换到聊天</button>
+      <button v-if="path && data && !inStory" class="switch-story" :disabled="busy" @click="changeView(true)"><Clapperboard/>切换到场景</button>
     <div v-if="data" class="progress">
       <div class="spread">
         <span>{{through}} / {{horizon}} 个月 <span v-if="origin.age">· 约 {{Number(origin.age)+Math.floor(through/12)}} 岁</span></span>
@@ -257,9 +254,9 @@ function drop(p:Path){
 
     </template>
     </template>
-    <div v-if="inChat" id="chat-tools"></div>
+    <div v-if="inStory" id="story-tools"></div>
     </component>
-    <p v-if="error && !inChat" class="error" role="alert">{{error}}</p>
+    <p v-if="error && !inStory" class="error" role="alert">{{error}}</p>
     <button class="link" v-if="!busy && !data && !scenes" @click="setup">重新连接</button>
     <p v-if="busy && !data && !scenes" role="status">正在读取起点与进度…</p>
     <Crossroads v-if="view==='fork' && path && data" :path="path" :events="data.events" :month="choiceMonth"
@@ -304,12 +301,12 @@ function drop(p:Path){
         <button class="line-button" v-if="automatic && years>1" @click="advance(horizon)">自动推演到终点 <ArrowRight/></button>
       </fieldset>
     </div>
-    <component :is="inChat?ChatPlayback:Playback" v-if="data && path" :origin="origin"
-        v-bind="inChat?{focus,preview,age:origin.age,error,greet,delay}:{}"
-        v-on="inChat?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
+    <component :is="inStory?ScenePlayback:Playback" v-if="data && path" :origin="origin"
+        v-bind="inStory?{preview,error}:{}"
+        v-on="inStory?{settings:preferences,timeline:()=>changeView(false),leave:()=>emit('leave'),navigate:go}:{}" :key="path.id" :path="path" :data="data" :playing="playing" :busy="busy"
         @answer="decide" @step="advance" @play="play" @pause="pause" @fork="go('fork',$event)">
       <template #finish>
-        <button class="primary" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
+        <button class="primary" :disabled="busy" @click="go('fork')">如果当时，换个选择 <ArrowRight/></button>
         <button v-if="!preview" class="link" @click="go('letters')">读一封来自未来的信</button>
       </template>
       <template #extra>
@@ -326,7 +323,7 @@ function drop(p:Path){
       </template>
     </component>
     </template>
-    <Teleport v-if="view!=='fork'" :key="String(inChat)" to="#chat-tools" :disabled="!inChat">
+    <Teleport v-if="view!=='fork'" :key="String(inStory)" to="#story-tools" :disabled="!inStory">
     <div class="disclaimer"><GitFork/> 推演是根据条件生成的虚构经历。可以改变决定，人生没有总分。</div>
     <Vault v-if="!preview && (!ready || customizing)" :save="save" :events="data?.events" :disabled="locked" @pause="playing && pause()"/>
     <div v-if="!preview" class="actions manage">
