@@ -8,11 +8,14 @@ import FreeAction from './FreeAction.vue'
 import MonthScene from './MonthScene.vue'
 import StoryBackdrop from './StoryBackdrop.vue'
 import {settingPhotos} from './scenery'
+import PianoDoor from './PianoDoor.vue'
+import {canEnterPiano,pianoMemory} from './pianoStory'
 import type {Origin} from './archive'
 
 const props=defineProps<{data:Result;path:Path;origin:Origin;playing:boolean;busy:boolean}>()
 const emit=defineEmits<{pause:[];answer:[id:string];step:[through:number];play:[];fork:[month:number]}>()
 const list=computed(()=>props.data.events)
+const memory=computed(()=>pianoMemory(props.path,props.origin,list.value))
 const last=computed(()=>list.value.at(-1)!)
 const through=computed(()=>last.value.month)
 const done=computed(()=>through.value===props.data.horizon)
@@ -65,7 +68,10 @@ function budget(id:string){
         <h2>{{current.title}}</h2>
         <p v-if="stats.direction" class="eyebrow">正在走 · {{stats.direction}}</p>
         <small>{{current.context}}</small>
-        <p class="passage">{{current.text}}</p>
+        <p class="passage">
+          <template v-if="memory?.month===current.month">{{memory.echo}}<br></template>
+          {{current.month===2 && memory?memory.night:current.text}}
+        </p>
         <button class="link" v-if="current.causeMonth" @click="inspect(current.causeMonth)">
           回看第 {{current.causeMonth}} 个月 · {{list[current.causeMonth-1].title}} ←
         </button>
@@ -96,6 +102,7 @@ function budget(id:string){
         <span class="eyebrow">第 {{pending.month}} 个月 · 等你决定</span>
         <p>{{pending.context}}</p>
         <h3>{{pending.prompt}}</h3>
+        <PianoDoor v-if="canEnterPiano(path,origin,pending)" :busy="busy" @answer="emit('answer',$event)"/>
         <button v-for="(opt,i) in pending.options" :key="opt.id" :disabled="busy" @click="emit('answer',opt.id)" class="option"
           @pointerenter="$event.pointerType==='mouse' && (hovered=opt.id)" @pointerleave="hovered=undefined"
           @focus="hovered=opt.id" @blur="hovered=undefined">

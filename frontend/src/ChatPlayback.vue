@@ -7,6 +7,8 @@ import type {Origin} from './archive'
 import MonthScene from './MonthScene.vue'
 import StoryBackdrop from './StoryBackdrop.vue'
 import {settingPhotos} from './scenery'
+import PianoDoor from './PianoDoor.vue'
+import {canEnterPiano,pianoMemory} from './pianoStory'
 import {useChatDelivery} from './useChatDelivery'
 import FreeAction from './FreeAction.vue'
 import './chat.css'
@@ -21,6 +23,10 @@ const last=computed(()=>events.value.at(-1)!)
 const reading=ref<number>()
 const sceneMonth=computed(()=>reading.value ?? last.value.month)
 const pending=computed(()=>shown.value.pending)
+const piano=computed(()=>canEnterPiano(props.path,props.origin,pending.value))
+const memory=computed(()=>pianoMemory(props.path,props.origin,events.value))
+const textReply=ref(false)
+const atPiano=computed(()=>piano.value && !textReply.value)
 const hovered=ref<string>()
 const peek=computed(()=>typing.value ? undefined : pending.value?.options.find(o=>o.id===hovered.value))
 const setting=computed(()=>settingPhotos(props.path,props.origin,events.value[sceneMonth.value-1],peek.value?.id))
@@ -37,9 +43,11 @@ const waiting=computed(()=>props.preview ? '海边的一年 · 试玩' : props.p
 const date=(value:string)=>value.replace(/-(\d\d)$/,(_,n)=>' 年 '+Number(n)+' 月')
 const turn=computed(()=>events.value.filter(e=>e.decision))
 function question(month:number,prompt:string){
+  if(month===2 && (piano.value || memory.value)) return '琴灯还亮着。今晚，你想怎么过？'
   return month===2 && props.preview ? '这一年，你想从哪里开始？' : prompt
 }
 function describe(e:Moment){
+  if(e.month===2 && memory.value) return memory.value.night
   if(e.action==='BEGIN'){
     if(props.preview) return '我也想过这个问题。你想念的是海，还是想换一种过日子的方式？'
     if(props.path.directions) return '那时我也拿不准。要不，先跟我走一段，看看日子过得怎么样？'
@@ -125,7 +133,7 @@ function nudge(){
   thinking.value=!thinking.value
   nextTick(()=>{if(thinking.value) months.value?.querySelector('.aside-note')?.scrollIntoView({block:'center'});else bottom()})
 }
-watch(()=>pending.value?.month,()=>{thinking.value=false;hovered.value=undefined})
+watch(()=>pending.value?.month,()=>{thinking.value=false;hovered.value=undefined;textReply.value=false})
 watch(()=>[last.value.month,pending.value?.month,done.value,typing.value],()=>{
   if(follow.value) nextTick(bottom)
 })
@@ -197,6 +205,7 @@ onUnmounted(()=>observer?.disconnect())
             <div class="chat-incoming">
               <div class="chat-say">
                 <b v-if="e.action==='REVIEW'">{{e.title}}</b>
+                <template v-if="memory?.month===e.month">{{memory.echo}}<br></template>
                 {{describe(e)}}
               </div>
             </div>
@@ -212,12 +221,15 @@ onUnmounted(()=>observer?.disconnect())
               </div>
             </div>
             <template v-if="!typing">
+              <PianoDoor v-if="piano" :busy="busy" @answer="answer"/>
+              <button v-if="piano" class="delegate" :disabled="busy" :aria-expanded="textReply"
+                @click="textReply=!textReply;thinking=false">{{textReply?'收起文字选项':'直接文字回复'}} <ChevronDown/></button>
               <div v-if="thinking" class="aside-note">
                 <button aria-label="收起提醒" @click="nudge"><X/></button>
                 <p>{{pending.options.some(o=>o.id==='A')?'如果没有人替你拿主意，你更愿意承受哪一种代价？':'如果这一次先不追求进度，你最想留住什么？'}}</p>
                 <button :disabled="busy" @click="answer('AUTO')">这次仍交给人物决定 <ArrowRight/></button>
               </div>
-              <div :class="pending.options[0].id==='A'?'fork-cards':'quick-options'" role="group" aria-label="选择回复">
+              <div v-if="!atPiano" :class="pending.options[0].id==='A'?'fork-cards':'quick-options'" role="group" aria-label="选择回复">
                 <button v-for="opt in pending.options" :key="opt.id" :disabled="busy" @click="answer(opt.id)"
                   @pointerenter="$event.pointerType==='mouse' && (hovered=opt.id)" @pointerleave="hovered=undefined"
                   @focus="hovered=opt.id" @blur="hovered=undefined">
@@ -225,7 +237,7 @@ onUnmounted(()=>observer?.disconnect())
                   <ArrowRight/>
                 </button>
               </div>
-              <button v-if="!thinking && !demoChoice" class="delegate" :disabled="busy" @click="nudge">这次交给人物决定 <ChevronRight/></button>
+              <button v-if="!thinking && !demoChoice && !atPiano" class="delegate" :disabled="busy" @click="nudge">这次交给人物决定 <ChevronRight/></button>
             </template>
           </div>
           <div v-if="outgoing" class="chat-outgoing just-sent">
@@ -248,7 +260,7 @@ onUnmounted(()=>observer?.disconnect())
       <div class="chat-dock">
         <button v-if="!follow" class="jump-now" @click="bottom"><ArrowDown/>回到最新</button>
         <p v-if="error" class="error" role="alert">{{error}}</p>
-        <FreeAction v-if="pending && !demoChoice" v-show="!typing" chat :decision="pending" :events="events" :busy="busy||typing" @answer="answer"/>
+        <FreeAction v-if="pending && !demoChoice && !atPiano" v-show="!typing" chat :decision="pending" :events="events" :busy="busy||typing" @answer="answer"/>
         <div v-if="typing && !playing" class="receipt">{{outgoing?'已发送':'等待回复'}}<button v-if="!busy" @click="deliver()">立即显示</button></div>
         <div v-else-if="done && !typing" class="finish-chat"><slot name="finish"/></div>
         <template v-else-if="!pending || playing">

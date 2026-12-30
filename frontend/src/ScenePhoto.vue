@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue'
 import {photos,type Photo} from './scenery'
+import PianoPage from './PianoPage.vue'
 
 const props=defineProps<{photo:Photo}>()
 const still=computed(()=>photos[props.photo])
@@ -15,11 +16,15 @@ watch(()=>still.value.src,()=>missing.value=false)
         :class="{atlas:still.x!==50}"
         :style="{'--x':still.x+'%','--y':still.y+'%'}" @error="missing=true"/>
     </Transition>
+    <span v-if="photo==='marked' && !missing" class="piano-frame"><PianoPage/></span>
   </span>
 </template>
 
 <style scoped>
 .photo{position:absolute;inset:0;display:block;overflow:hidden;background:#35342c}
+.photo[data-photo=marked]{container-type:size}
+/* Keep the pencil circle on the stand as the same atlas tile is cropped for different displays. */
+.piano-frame{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(102cqw,181.24cqh);aspect-ratio:1672/941;pointer-events:none}
 /* Align the center of a single tile with the frame, including on portrait screens. */
 img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}
 img.atlas{width:204%;height:204%;left:50%;top:50%;translate:calc(-1 * var(--x)) calc(-1 * var(--y));object-position:var(--x) var(--y)}

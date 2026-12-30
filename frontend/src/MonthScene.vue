@@ -4,6 +4,7 @@ import {ChevronLeft,ChevronRight,Expand,X} from '@lucide/vue'
 import type {Origin} from './archive'
 import {chosen,type Moment,type Path} from './path'
 import {photoFor} from './scenery'
+import {pianoMemory} from './pianoStory'
 import ScenePhoto from './ScenePhoto.vue'
 
 const props=defineProps<{path:Path;events:Moment[];month:number;origin:Origin;mode:'chat'|'entry'|'compare'}>()
@@ -11,6 +12,7 @@ const emit=defineEmits<{pause:[]}>()
 const viewer=ref<HTMLDialogElement>()
 const viewed=ref<number>()
 const current=computed(()=>props.events[props.month-1])
+const memory=computed(()=>pianoMemory(props.path,props.origin,props.events))
 const slide=computed(()=>viewed.value ? props.events[viewed.value-1] : undefined)
 const frame=(m:Moment)=>photoFor(props.path,m,props.origin)
 const caption=(m:Moment)=>m.decision ? chosen(m) :
@@ -50,7 +52,10 @@ function step(n:number){
         </div>
         <button aria-label="下一幕" :disabled="slide.month===events.length" @click="step(1)"><ChevronRight/></button>
       </div>
-      <p>{{slide.text}}</p>
+      <p>
+        <template v-if="memory?.month===slide.month">{{memory.echo}}<br></template>
+        {{slide.month===2 && memory?memory.night:slide.text}}
+      </p>
     </template>
   </dialog>
 </template>

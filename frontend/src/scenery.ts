@@ -30,6 +30,7 @@ export const photos={
   home:still('quiet',1,'餐桌上的手机和橘子'),
   sketch:still('quiet',2,'手绘的项目草图'),
   keys:still('quiet',3,'傍晚家中的钢琴'),
+  marked:still('quiet',3,'琴架上摊着旧琴谱，换指处留着一个铅笔圈'),
   window:room('day','白天的窗边'),
   evening:room('lit','亮着灯的窗边')
 }
@@ -66,19 +67,30 @@ function detail(label:string,scene:Scene):Photo|undefined {
   if(/写作|写小说|写日记|写书/.test(text)) return 'plan'
 }
 
-type Setting=Pick<Path,'scenario'|'directions'|'life'>
+type Setting=Pick<Path,'scenario'|'directions'|'life'> & Partial<Pick<Path,'answers'>>
+
+export function isPianoStory(path:Setting,origin:Origin){
+  if(path.directions || path.scenario!=='MUSIC' || path.life?.a!=='MUSIC') return false
+  const subject=detail(origin.wish || origin.question || origin.present,'MUSIC')
+  return !subject || subject==='piano'
+}
 
 export function photoFor(path:Setting,m:Moment|undefined,origin:Origin,preview?:string):Photo {
   // A submitted AUTO is resolved by Java to the actual selected option for that month.
   const action=preview ?? m?.selected ?? m?.action
   switch(action){
     case 'REST':case 'BLOCKED':return 'rest'
-    case 'PLAN':case 'INTERRUPTED':return 'plan'
+    case 'PLAN':return isPianoStory(path,origin) && (preview==='PLAN' || (m?.month===2 && !m.automatic))?'marked':'plan'
+    case 'INTERRUPTED':return 'plan'
     case 'TOOLS':return 'tools'
     case 'PAIR':return 'cafe'
     case 'WAIT':return 'plan'
   }
   if(!path.directions){
+    if(isPianoStory(path,origin)){
+      if(!m || m.month===1) return preview==='DO'?'piano':'keys'
+      if(m.month>=8 && path.answers?.[2]==='PLAN') return 'marked'
+    }
     const scene=m?.after.life?.scene ?? path.scenario
     return detail(origin.wish || origin.question || origin.present,scene) ?? defaults[scene]
   }

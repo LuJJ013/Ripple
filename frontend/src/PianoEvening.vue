@@ -5,19 +5,18 @@ import {empty,newJourney} from './archive'
 import {replay,type Moment,type Path} from './path'
 import ScenePhoto from './ScenePhoto.vue'
 import {usePianoKey} from './usePianoKey'
+import PianoPage from './PianoPage.vue'
+import {objects,type Action} from './pianoStory'
 
-// This short story has its own starting point. Rewinding keeps the same external events.
-const {start,seed}=newJourney('')
-const origin={...empty(),wish:'我想重新学钢琴'}
-const path:Path={id:'evening',name:'那两小节',version:4,scenario:'MUSIC',start,seed,years:1,
-  through:1,answers:{},automatic:true,awaiting:false,changes:{},hours:{},
-  conditions:{weeklyHours:4,allowContacts:false,allowCosts:false},life:{a:'MUSIC',b:'MUSIC'}}
-const objects={
-  DO:{name:'按下琴键',line:'右手又在老地方停了。我放慢了些，只弹那两小节。',echo:'那晚，琴声断断续续，隔一会儿又响起来。'},
-  PLAN:{name:'翻开琴谱',line:'铅笔还夹在谱子里。我在换指的地方，轻轻画了个圈。',echo:'后来每次翻到那一页，都能看到那个铅笔圈。'},
-  REST:{name:'拉下灯绳',line:'啪嗒。屋里暗下来。今晚，就让手和琴都歇一歇。',echo:'那晚关灯的时候，我以为自己又要放下很久。'}
-}
-type Action=keyof typeof objects
+const props=defineProps<{story?:boolean}>()
+const emit=defineEmits<{answer:[id:Action];leave:[]}>()
+// Only the standalone preview needs a new seed. Rewinding keeps the same external events.
+const demoPath=computed<Path>(()=>{
+  const {start,seed}=newJourney('')
+  return {id:'evening',name:'那两小节',version:4,scenario:'MUSIC',start,seed,years:1,
+    through:1,answers:{},automatic:true,awaiting:false,changes:{},hours:{},
+    conditions:{weeklyHours:4,allowContacts:false,allowCosts:false},life:{a:'MUSIC',b:'MUSIC'}}
+})
 const action=ref<Action>()
 const later=ref<Moment>()
 const busy=ref(false)
@@ -45,10 +44,15 @@ function touch(id:Action,event:MouseEvent){
 }
 async function lookAhead(){
   if(!action.value || busy.value) return
+  if(props.story){
+    emit('answer',action.value)
+    return
+  }
   busy.value=true
   error.value=false
   try{
-    const run=await replay(origin,{...path,answers:{2:action.value}},12,false,controller.signal)
+    const origin={...empty(),wish:'我想重新学钢琴'}
+    const run=await replay(origin,{...demoPath.value,answers:{2:action.value}},12,false,controller.signal)
     const events=run.data.events
     // Quote the actual outcome, including setbacks. Never substitute a preset ending.
     later.value=events.slice(2,-1).reverse().find(e=>e.action==='SUCCESS'||e.action==='SETBACK') ?? events[10]
@@ -66,17 +70,14 @@ function again(){
 </script>
 
 <template>
-  <main class="evening" :class="{dark,after:later}">
+  <div class="evening" :class="{dark,after:later}">
     <div class="frame">
       <div class="film">
         <div class="room">
-          <ScenePhoto :photo="later?'piano':'keys'"/>
+          <ScenePhoto :photo="later?(action==='PLAN'?'marked':'piano'):'keys'"/>
           <div class="dusk"></div>
           <template v-if="!later">
-            <div v-if="action==='PLAN'" class="paper" aria-hidden="true">
-              <i></i><i></i>
-              <svg viewBox="0 0 60 48"><path d="M41 6C19 -1 0 13 7 31S60 44 54 18C51 6 32 4 22 9"/></svg>
-            </div>
+            <PianoPage v-if="action==='PLAN'" drawing/>
             <button ref="keyboard" class="point keyboard" aria-label="按下琴键" :disabled="busy"
               :aria-pressed="action==='DO'" @click="touch('DO',$event)">
               <i v-if="action==='DO'" :key="hit" class="strike" :style="{left:keyPosition*100+'%'}"></i>
@@ -94,10 +95,12 @@ function again(){
         </div>
       </div>
       <div class="mast">
-        <a href="/" class="logo" aria-label="回到 WhatIf"><img src="/fork.svg" alt="">WhatIf</a>
+        <span v-if="story" class="logo"><img src="/fork.svg" alt="">WhatIf</span>
+        <a v-else href="/" class="logo" aria-label="回到 WhatIf"><img src="/fork.svg" alt="">WhatIf</a>
         <h1>那两小节</h1>
         <button :aria-label="muted?'打开琴声':'关闭琴声'" @click="toggle"><VolumeX v-if="muted"/><Volume2 v-else/></button>
-        <a href="/" aria-label="退出试玩"><X/></a>
+        <button v-if="story" aria-label="先不决定，回到故事" @click="emit('leave')"><X/></button>
+        <a v-else href="/" aria-label="退出试玩"><X/></a>
       </div>
       <div class="voice" aria-live="polite">
         <template v-if="later && action">
@@ -108,7 +111,7 @@ function again(){
         <template v-else-if="action">
           <p :key="action">{{objects[action].line}}</p>
           <small v-if="error" role="alert">暂时没连上推演服务。今晚的选择还在。</small>
-          <button :disabled="busy" @click="lookAhead">{{busy?'日子慢慢过去…':error?'再试一次':'后来呢？'}}<ArrowRight/></button>
+          <button :disabled="busy" @click="lookAhead">{{story?'今晚就这样过':busy?'日子慢慢过去…':error?'再试一次':'后来呢？'}}<ArrowRight/></button>
         </template>
         <template v-else>
           <p>好久没坐在这里了。手还记得那两小节吗？</p>
@@ -116,7 +119,7 @@ function again(){
         </template>
       </div>
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>
@@ -149,10 +152,6 @@ function again(){
 .point[aria-pressed=true]:not(.lamp) .bead{opacity:0}
 @media(hover:hover){.point:hover .bead span,.point[aria-pressed=true]:hover .bead{opacity:1}}
 .strike{position:absolute;top:35%;height:32%;width:2.1%;translate:-50% 0;background:#fff5cf;box-shadow:0 0 18px 6px #ffe3a0;border-radius:25%;opacity:0}
-.paper{display:flex;position:absolute;left:48%;width:17%;height:16%;top:36.5%;filter:drop-shadow(0 4px 3px #1e0d0577);transform:perspective(400px) rotateX(12deg)}
-.paper i{width:50%;border:5px solid #e8d6b1;background:repeating-linear-gradient(transparent 0 20%,#ecdcbb 20% 33.33%),repeating-linear-gradient(#a28768 0 .8%,#ecdcbb .8% 4.17%);box-shadow:inset -5px 0 9px #4e31152b}
-.paper i+i{transform:scaleX(-1)}
-.paper svg{position:absolute;left:53%;width:40%;height:55%;top:24%;fill:none;stroke:#8f452d;stroke-width:3.5;stroke-linecap:round}
 .voice{position:absolute;bottom:5%;left:5%;width:90%;display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center;text-shadow:0 2px 7px #130c07b3}
 .voice p{margin:0;max-width:34em;text-wrap:balance;font:400 clamp(19px,1.9vw,30px)/1.7 STSong,SimSun,serif;letter-spacing:.045em}
 .voice button,.voice small{font-size:14px;letter-spacing:.1em;min-height:36px;display:flex;align-items:center}
@@ -166,9 +165,7 @@ function again(){
   .lamp .bead:before{animation-delay:-2.2s}
   .dark .lamp .bead{animation:pull .46s ease-out}
   .strike{animation:sound .72s ease-out}
-  .paper,.voice p{animation:appear .45s ease-out}
-  .paper svg path{stroke-dasharray:170;animation:pencil .9s ease-out}
-  @keyframes pencil{from{stroke-dashoffset:170}to{stroke-dashoffset:0}}
+  .voice p{animation:appear .45s ease-out}
   @keyframes appear{from{opacity:0;translate:0 5px}}
   @keyframes sound{0%{opacity:1}100%{opacity:0}}
   @keyframes glimmer{50%{scale:1.3;opacity:.4}}
