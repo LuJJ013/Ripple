@@ -17,13 +17,15 @@ export function coach(k:Kit){
     box(x,.72,start+len/2,.095,1.37,len,paint)
     box(x,1.14,start+len/2,.11,.28,len,'#eddfc1')
     box(x,2.795,4.61,.113,.24,9.22,'#e0ddc4')
-    for(const z of [0,2.19,3.9,5.63,7.43,9.19])box(x,2,z,.108,1.95,.096,frame)
+    for(const z of [2.19,3.9,5.63,7.43,9.19])box(x,2,z,.085,1.95,.079,frame)
+    box(x,1.69,left?0:.36,.085,2.56,.079,frame)
     for(let z of [2.41,7.4]){
       k.cyl(x,.48,z,.911,.27,'#171a1c',b).rotation.z=PI/2
       k.cyl(x,.48,z,.5,.304,'#89908a',b).rotation.z=PI/2
     }
   }
   box(1.72,.63,.045,2.54,1.26,.121,paint)
+  box(2.98,.81,.22,.1,.9,.38,paint)
   box(1.72,2.8,0,2.62,.46,.14,frame)
   k.label(1.72,2.817,-.087,2.23,.398,'07   江 湾 地 铁 站',PI,'#172423','#ffbd5a',b)
   for(let x of [.86,2.6]){
@@ -61,7 +63,7 @@ export function coach(k:Kit){
     c.translate(192,192)
     for(let j=0;j<=32;j++){
       c.save();c.rotate(-2.16+j*.135)
-      c.fillStyle=j%4?'#93a494':'#f5e7c5';c.fillRect(-2,-161,j%4?3:6,j%4?12:22)
+      c.fillStyle=j%4?'#5ad6da':'#ffbc61';c.fillRect(-2,-161,j%4?3:6,j%4?12:22)
       c.restore()
     }
     c.fillStyle='#e8dbad';c.textAlign='center';c.font='32px Georgia';c.fillText('km/h',0,80)
@@ -75,7 +77,7 @@ export function coach(k:Kit){
   k.plane(0,.02,.066,.34,.15,new T.MeshBasicMaterial({map:clock}),panel)
   const clockFace=clock.image as HTMLCanvasElement
   let time=-1
-  const wheel=k.group(1.02,1.05,1.092,b);wheel.rotation.x=-.85
+  const wheel=k.group(1.02,1.12,1.092,b);wheel.rotation.x=-.85
   k.shape(new T.TorusGeometry(.353,.031,10,52),frame,0,0,0,1,1,1,wheel)
   for(let a of [0,PI,PI*1.5])k.rod(V(),V(Math.cos(a)*.33,Math.sin(a)*.33,0),.049,frame,wheel)
   k.oval(0,0,0,.29,.219,.116,'#354243',wheel)
@@ -94,10 +96,13 @@ export function coach(k:Kit){
   const blade=k.group(1.95,1.28,.173,b)
   k.box(-.46,0,0,.96,.02,.037,'#161e1f',blade)
   k.box(-.932,.086,0,.869,.035,.033,'#151b1b',blade).rotation.z=-.17
-  const door=k.group(3.03,.26,.159,b)
-  k.box(0,1.26,.48,.046,2.52,.96,frame,door)
-  k.box(-.026,1.425,.48,.023,1.81,.743,'#465e65',door)
-  k.box(-.073,1.17,.864,.045,1.54,.04,rail,door)
+  // Slide along the outside of the bus, clear of the windscreen and steps.
+  const door=k.group(3.07,.26,0,b)
+  for(const z of [.08,1.09,2.1])k.box(0,1.2,z,.058,2.4,.058,frame,door)
+  for(const y of [.3,2.34])k.box(0,y,1.09,.056,y<1?.6:.12,2.08,frame,door)
+  const glass=new T.MeshBasicMaterial({color:'#6aa5b9',transparent:true,opacity:.17,depthWrite:false})
+  k.box(0,1.44,1.09,.019,1.68,2,glass,door)
+  k.box(-.04,1.35,.14,.042,1.48,.04,rail,door)
   box(2.993,.248,1.62,.53,.21,1.22,frame)
   box(3.12,.362,1.66,.043,.023,1.19,rail)
   const target=new T.WebGLRenderTarget(360,156)
@@ -123,7 +128,7 @@ export function coach(k:Kit){
       c.font='30px sans-serif';c.fillText('江 湾 站   ·   末 班',208,141)
       clock.needsUpdate=true
     }
-    door.rotation.y=-PI/2*(1-closing)
+    door.position.z=2.12*(1-closing)
     blade.rotation.z=-.04-1.84*wipe
     if(seated&&t-lastMirror>.24){
       lastMirror=t

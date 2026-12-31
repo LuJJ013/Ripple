@@ -2,10 +2,12 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {Kit,V,PI,random,type Pin} from './art'
 import {pavement} from './river'
+import {loadShelter,simpleShelter,timetable,type Shelter} from './shelter'
+import {wetLayer,wetRoad} from './wetRoad'
 import {buildStores} from './stores'
 import {residents} from './people'
 import {coach,seatEye} from './bus'
-import {facePlace,siteAt,walk,type Position} from './walk'
+import {blocked,facePlace,siteAt,walk,type Position} from './walk'
 import type {World} from '../game'
 
 export type Target={id:string;title:string;x:number;y:number;dist:number;primary:boolean}
@@ -36,6 +38,7 @@ function foldCharacter(group:T.Group,material:T.Material){
 }
 function free(root:T.Object3D){
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>()
+  const maps=new Set<T.Texture>()
   root.traverse(o=>{
     if(o instanceof T.Mesh||o instanceof T.LineSegments){
       geo.add(o.geometry)
@@ -44,14 +47,19 @@ function free(root:T.Object3D){
       if(o instanceof T.InstancedMesh)o.dispose()
     }
   })
-  for(const mat of mats){const map=(mat as T.MeshBasicMaterial).map;if(map&&!map.isRenderTargetTexture)map.dispose();mat.dispose()}
+  for(const mat of mats){
+    const map=(mat as T.MeshBasicMaterial).map
+    if(map&&!map.isRenderTargetTexture)maps.add(map)
+    mat.dispose()
+  }
+  for(const map of maps)map.dispose()
   for(const item of geo)item.dispose()
 }
 
 function sky(scene:T.Scene,night:boolean,late:boolean){
-  const top=night?0x08132a:late?0x6c8997:0x6999ae
-  const edge=night?0x324b58:late?0xf6bc86:0xece7ce
-  scene.fog=new T.FogExp2(night?0x192e3a:late?0xd8a47c:0xc5d2c9,night?.024:.015)
+  const top=night?0x031b30:late?0x6c8997:0x6999ae
+  const edge=night?0x32627a:late?0xf6bc86:0xece7ce
+  scene.fog=new T.FogExp2(night?0x204259:late?0xd8a47c:0xc5d2c9,night?.028:.015)
   const dome=new T.Mesh(new T.SphereGeometry(110,24,18),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{zenith:{value:new T.Color(top)},horizon:{value:new T.Color(edge)}},
@@ -63,8 +71,8 @@ function sky(scene:T.Scene,night:boolean,late:boolean){
     }`
   }))
   scene.add(dome)
-  const hemi=new T.HemisphereLight(night?0xb1d4ed:0xfff5e1,night?0x989aa1:0xffecdb,night?.68:1.68)
-  const sun=new T.DirectionalLight(night?0x9abfe0:late?0xffcc8f:0xffebc5,night?.66:2.23)
+  const hemi=new T.HemisphereLight(night?0x91cff9:0xfff5e1,night?0x827380:0xffecdb,night?.65:1.68)
+  const sun=new T.DirectionalLight(night?0x72c8ff:late?0xffcc8f:0xffebc5,night?.88:2.23)
   sun.position.set(23,late?12:27,-17);sun.castShadow=!night
   Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,far:112})
   sun.shadow.mapSize.set(1536,1536)
@@ -73,30 +81,34 @@ function sky(scene:T.Scene,night:boolean,late:boolean){
   return sun
 }
 function storm(){
-  const r=random(62),p=new Float32Array(720*6)
+  const r=random(62),p=new Float32Array(1650*6)
   for(let i=0;i<p.length;i+=6){
     p[i]=r()*38-19;p[i+1]=r()*13;p[i+2]=r()*58-29
-    p[i+3]=p[i]-.029;p[i+4]=p[i+1]+r()*.27+.05;p[i+5]=p[i+2]+.023
+    p[i+3]=p[i]-.029;p[i+4]=p[i+1]+r()*.3+.07;p[i+5]=p[i+2]+.023
   }
   const geo=new T.BufferGeometry()
   const points=new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage)
   geo.setAttribute('position',points)
   const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xd4e5ef,opacity:.29,transparent:true,depthWrite:false}))
-  return {lines,fall(dt:number){
+  function fall(dt:number){
     for(let i=0;i<p.length;i+=6){
       const bottom=(p[i]<-5.75&&p[i+1]<4.12)||(p[i]>.35&&p[i]<3.1&&p[i+2]>-.45&&p[i+2]<9.29&&p[i+1]<3.16)||
-        (p[i]>5.5&&p[i]<8.1&&p[i+2]<-1.4&&p[i+2]>-6.4&&p[i+1]<3.09)
+        (p[i]>6.18&&p[i]<8.23&&p[i+2]<-1.56&&p[i+2]>-6.24&&p[i+1]<2.84)
       const dy=bottom||p[i+1]<0?12:-dt*6.2
       p[i+1]+=dy;p[i+4]+=dy
     }
     points.needsUpdate=true
-  }}
+  }
+  fall(0)
+  return {lines,fall}
 }
 function assemble(w:World,renderer:T.WebGLRenderer){
   const kit=new Kit(),scene=new T.Scene()
   const night=w.time>=1130,late=w.time>=990
   const sun=sky(scene,night,late)
   const river=pavement(kit,night)
+  const wet=night&&renderer.extensions.has('EXT_color_buffer_float')?wetRoad():null
+  if(wet)scene.add(wet)
   buildStores(kit,night,w.marks)
   const bus=coach(kit)
   const before=kit.root.children.length
@@ -117,6 +129,7 @@ function assemble(w:World,renderer:T.WebGLRenderer){
   }
   renderer.shadowMap.enabled=!night
   return {scene,bus,people,kit,river,night,sprinkle,clear(){
+    wet?.getRenderTarget().dispose()
     free(scene);sun.shadow.dispose();bus.dispose();if(!night)free(sprinkle.lines)
   }}
 }
@@ -127,9 +140,28 @@ export function renderCity(canvas:HTMLCanvasElement,initial:World,events:Callbac
   renderer.shadowMap.autoUpdate=false
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.45))
   const camera=new T.PerspectiveCamera(66,1,.027,161)
+  camera.layers.enable(wetLayer)
   camera.rotation.order='YXZ'
   let world=initial,city=assemble(world,renderer)
   let pose=facePlace(world.place)
+  let shelter=simpleShelter(),incoming:Shelter|undefined,released=false
+  let walls=city.kit.colliders
+  function placeShelter(){
+    // Reparent before disposing the previous city. Shadow maps are static.
+    city.scene.add(shelter.root)
+    walls=city.kit.colliders.concat(shelter.colliders)
+    if(!city.night)renderer.shadowMap.needsUpdate=true
+  }
+  placeShelter()
+  canvas.dataset.shelter='loading'
+  loadShelter().then(model=>{
+    if(released)free(model.root)
+    else incoming=model
+  }).catch(error=>{
+    if(released)return
+    canvas.dataset.shelter='fallback'
+    console.warn('沿江路模型加载失败，保留简易站亭。',error)
+  })
   let id=0,previous=0,changing=false,stable=0,viewHeight=1.65,wipeStart=-100,closing=-10
   let pitchAim=0,panAim=0,autoPan=false
   const keys=new Set<string>()
@@ -171,7 +203,7 @@ export function renderCity(canvas:HTMLCanvasElement,initial:World,events:Callbac
     const pinSet:Pin[]=seated?[...cabPins]:city.kit.pins.filter(p=>p.site===world.place&&opts.some(a=>a.id===p.key))
     if(!seated&&busZone)pinSet.push({key:'sit',site:'cab',label:world.place==='cab'?'坐回驾驶座':'去接末班车',pos:V(2.22,1.34,1.45),reach:3.9})
     if(!seated&&world.place==='cab'){
-      pinSet.push({key:'read',site:'street',label:'看站牌',pos:V(5.64,1.63,-5.95),reach:4})
+      pinSet.push({key:'read',site:'street',label:'看站牌',pos:timetable,reach:4})
       pinSet.push({key:'see',site:'street',label:'看看她',pos:world.atStop?V(3.51,1.6,.61):V(5.07,1.58,-5.2-(1302-world.time)*2),reach:4.7})
     }
     if(seated&&time()-wipeStart<20)pinSet.push({key:'see',site:'cab',label:world.atStop?'到站了':'赶车的人',pos:world.atStop?V(3.51,1.62,.61):V(5.07,1.58,-5.2-(1302-world.time)*2),reach:21})
@@ -200,6 +232,14 @@ export function renderCity(canvas:HTMLCanvasElement,initial:World,events:Callbac
     const dt=Math.min(.084,(ms-previous)*.001),t=ms*.001
     previous=ms
     if(changing)return
+    // An arriving model must never strand a player inside a new column.
+    if(incoming&&(pose.seated||!blocked(pose.x,pose.z,incoming.colliders))){
+      shelter.root.removeFromParent()
+      free(shelter.root)
+      shelter=incoming;incoming=undefined
+      placeShelter()
+      canvas.dataset.shelter='glb'
+    }
     if(!paused&&pendingSite)pendingSite=''
     const press=(s:string)=>Number(keys.has(s))
     const forward=press('KeyW')-press('KeyS')+stick.f
@@ -212,7 +252,7 @@ export function renderCity(canvas:HTMLCanvasElement,initial:World,events:Callbac
       pose.pitch+= (pitchAim-pose.pitch)*Math.min(1,dt*10)
     }
     if(!pose.seated&&(forward||right)){
-      walk(pose,forward,right,dt,city.kit.colliders)
+      walk(pose,forward,right,dt,walls)
       walked+=dt*10
       const s=siteAt(pose.x,pose.z)
       if(s&&s!==world.place&&pendingSite!==s&&world.options.some(o=>o.id==='go-'+s)){
@@ -245,7 +285,7 @@ export function renderCity(canvas:HTMLCanvasElement,initial:World,events:Callbac
       try{
         if(signature(world)!==signature(next)){
           const prev=city
-          city=assemble(next,renderer);prev.clear()
+          city=assemble(next,renderer);placeShelter();prev.clear()
         }
         world=next;pendingSite=''
         if(dest)view(dest)
@@ -262,7 +302,12 @@ export function renderCity(canvas:HTMLCanvasElement,initial:World,events:Callbac
     },
     wipe(){wipeStart=time()},
     depart(){closing=time()},
-    release(){cancelAnimationFrame(id);observer.disconnect();city.clear();renderer.dispose();renderer.forceContextLoss()}
+    release(){
+      released=true
+      cancelAnimationFrame(id);observer.disconnect()
+      if(incoming)free(incoming.root)
+      city.clear();renderer.dispose();renderer.forceContextLoss()
+    }
   }
 }
 export type City=ReturnType<typeof renderCity>

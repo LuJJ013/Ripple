@@ -45,7 +45,7 @@ function openPage(id:typeof panel.value){
   if(id)city?.keys.clear()
 }
 function stand(){
-  say(seat.value?'向右转，穿过前门就能下车。拖动画面转头，WASD 或左下摇杆走动。':'坐稳了，仪表上的时钟还在走吗？')
+  say(seat.value?'向前走出车门。拖动转头，用 WASD 或左下摇杆走动。':'坐稳了，仪表上的时钟还在走吗？')
   if(seat.value)city?.view({x:1.74,z:1.48,yaw:-Math.PI/2,pitch:-.16,seated:false})
   else city?.view(stop(true))
 }
