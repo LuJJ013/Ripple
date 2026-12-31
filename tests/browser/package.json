@@ -1,5 +1,5 @@
 {
-  "name": "whatif-browser-checks",
+  "name": "ripple-browser-checks",
   "private": true,
   "type": "module",
   "scripts": {"test": "node --test flow.test.mjs"},

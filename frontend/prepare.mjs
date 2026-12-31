@@ -18,7 +18,7 @@ function sources(dir) {
 function buildUi() {
   const packages = ['package.json', 'package-lock.json']
   const deps = digest(packages)
-  const stamp = 'node_modules/.whatif-deps'
+  const stamp = 'node_modules/.ripple-deps'
   const windows=process.platform==='win32'
   const npm=windows?'npm.cmd':'npm'
   const vite='node_modules/.bin/'+(windows?'vite.cmd':'vite')

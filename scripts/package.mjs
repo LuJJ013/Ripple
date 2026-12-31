@@ -5,9 +5,9 @@ import {fileURLToPath} from 'node:url'
 import {join,relative,resolve} from 'node:path'
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
-const version=readFileSync('pom.xml','utf8').match(/<artifactId>whatif<\/artifactId>\s*<version>([0-9.]+)<\/version>/)?.[1]
+const version=readFileSync('pom.xml','utf8').match(/<artifactId>ripple<\/artifactId>\s*<version>([0-9.]+)<\/version>/)?.[1]
 if(!version) throw new Error('Expected a numbered version in pom.xml')
-const name='WhatIf-'+version
+const name='Ripple-'+version
 const run=(file,args,extra={})=>execFileSync(file,args,{stdio:'inherit',...extra})
 run(process.execPath,['frontend/prepare.mjs','--force'])
 
@@ -23,9 +23,9 @@ else run('sh',['mvnw',...args])
 
 const portable=join(stage,name)
 cpSync('scripts/portable',portable,{recursive:true})
-const jar=join(stage,'target','whatif-'+version+'.jar')
+const jar=join(stage,'target','ripple-'+version+'.jar')
 if(!existsSync(jar)) throw new Error('Missing Spring Boot jar')
-copyFileSync(jar,join(portable,'whatif.jar'))
+copyFileSync(jar,join(portable,'ripple.jar'))
 const zip=resolve('target',name+'.zip')
 run('jar',['--create','--no-manifest','--file',zip,'--no-compress','-C',stage,name])
 const digest=createHash('sha256').update(readFileSync(zip)).digest('hex')

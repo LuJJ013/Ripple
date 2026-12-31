@@ -9,10 +9,10 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.jjlu</groupId>
-    <artifactId>whatif</artifactId>
-    <version>2.7.0</version>
-    <name>WhatIf</name>
-    <description>A text-based life simulator starting from today</description>
+    <artifactId>ripple</artifactId>
+    <version>1.0.0</version>
+    <name>Ripple</name>
+    <description>Ripple - The Last Bus | A time loop in a riverside neighborhood</description>
     <properties>
         <java.version>17</java.version>
     </properties>
